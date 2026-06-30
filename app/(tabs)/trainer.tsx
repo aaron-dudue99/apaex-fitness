@@ -1,0 +1,411 @@
+import { MaterialIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
+import { RingTimer } from "@/components/ui/ring-timer";
+import { colors, fonts } from "../../theme";
+
+const SQUEEZE_TIME = 5;
+const REST_TIME = 5;
+const TOTAL_REPS = 10;
+
+type Phase = "idle" | "squeeze" | "rest" | "completed";
+
+const FOCUS_CUES: Record<string, string> = {
+  idle: "Sit comfortably. Focus your posture and drop your shoulders. Contraction session will auto-initiate shortly.",
+  squeeze:
+    "Directly elevate the PC muscle. Hold deep, steady, and keep your surrounding abdominal tissue loose.",
+  rest: "Completely release. Let your pelvis settle. Giving the pelvic structure room to rest builds long-term hold power.",
+};
+
+export default function TrainerScreen() {
+  const router = useRouter();
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [isRunning, setIsRunning] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(SQUEEZE_TIME);
+  const [currentRep, setCurrentRep] = useState(1);
+  const [totalHoldSeconds, setTotalHoldSeconds] = useState(0);
+  const [celebrationVisible, setCelebrationVisible] = useState(false);
+
+  const phaseTotal = phase === "rest" ? REST_TIME : SQUEEZE_TIME;
+  const progress =
+    phase === "idle" ? 0 : (phaseTotal - secondsLeft) / phaseTotal;
+
+  // Recursive setTimeout pattern — avoids stale closure issues
+  // that useInterval hooks commonly have with fast-changing state.
+  // Each render with new secondsLeft/phase schedules the next tick.
+  useEffect(() => {
+    if (!isRunning) return;
+    const id = setTimeout(() => {
+      if (phase === "squeeze") setTotalHoldSeconds((s) => s + 1);
+      if (secondsLeft > 1) {
+        setSecondsLeft((s) => s - 1);
+      } else {
+        if (phase === "squeeze") {
+          setPhase("rest");
+          setSecondsLeft(REST_TIME);
+        } else if (phase === "rest") {
+          if (currentRep >= TOTAL_REPS) {
+            setIsRunning(false);
+            setPhase("completed");
+            setCelebrationVisible(true);
+          } else {
+            setCurrentRep((r) => r + 1);
+            setPhase("squeeze");
+            setSecondsLeft(SQUEEZE_TIME);
+          }
+        }
+      }
+    }, 1000);
+    return () => clearTimeout(id);
+  }, [isRunning, secondsLeft, phase, currentRep]);
+
+  const handleStartPause = () => {
+    if (phase === "idle") {
+      setPhase("squeeze");
+      setSecondsLeft(SQUEEZE_TIME);
+    }
+    setIsRunning((r) => !r);
+  };
+
+  const handleExit = () => {
+    setIsRunning(false);
+    setPhase("idle");
+    setSecondsLeft(SQUEEZE_TIME);
+    setCurrentRep(1);
+    setTotalHoldSeconds(0);
+  };
+
+  const phaseLabel =
+    phase === "idle"
+      ? "PREPARING"
+      : phase === "squeeze"
+        ? "SQUEEZE"
+        : phase === "rest"
+          ? "RELAX & DROP"
+          : "COMPLETE";
+
+  const phaseLabelColor =
+    phase === "squeeze" ? colors.caramelAccent : colors.espresso;
+  const digits = String(secondsLeft).padStart(2, "0");
+  const btnLabel =
+    phase === "idle"
+      ? "Start Trainer"
+      : isRunning
+        ? "Pause Training"
+        : "Resume Holds";
+
+  return (
+    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.headerCenter}>
+            <Text style={styles.headerSub}>Trainer Mode</Text>
+            <Text style={styles.headerTitle}>SQUEEZE & HOLD</Text>
+          </View>
+          <View style={styles.headerIcon}>
+            <MaterialIcons
+              name="hourglass-empty"
+              size={16}
+              color={colors.espresso}
+            />
+          </View>
+        </View>
+
+        {/* Ring */}
+        <View style={styles.ringWrap}>
+          <RingTimer size={240} strokeWidth={6} progress={progress}>
+            <Text style={[styles.phaseLabel, { color: phaseLabelColor }]}>
+              {phaseLabel}
+            </Text>
+            <Text style={styles.digits}>{digits}</Text>
+            <Text style={styles.secondsLabel}>seconds</Text>
+          </RingTimer>
+        </View>
+
+        {/* Stats */}
+        <View style={styles.statsRow}>
+          <Card variant="solid" style={styles.statCard}>
+            <Text style={styles.statLabel}>Workout Rep</Text>
+            <Text style={styles.statValue}>
+              {currentRep} / {TOTAL_REPS}
+            </Text>
+          </Card>
+          <Card variant="solid" style={styles.statCard}>
+            <Text style={styles.statLabel}>Total Holds</Text>
+            <Text style={[styles.statValue, { color: colors.caramelAccent }]}>
+              {totalHoldSeconds}s
+            </Text>
+          </Card>
+        </View>
+
+        {/* Focus cue */}
+        <Card variant="solid">
+          <View style={styles.cueHeader}>
+            <MaterialIcons
+              name="fingerprint"
+              size={14}
+              color={colors.caramelAccent}
+            />
+            <Text style={styles.cueTitle}>Focus Cue</Text>
+          </View>
+          <Text style={styles.cueText}>
+            {FOCUS_CUES[phase] ?? FOCUS_CUES.idle}
+          </Text>
+        </Card>
+
+        {/* Controls */}
+        <View style={styles.controls}>
+          <Pressable style={styles.exitBtn} onPress={handleExit}>
+            <Text style={styles.exitLabel}>Exit</Text>
+          </Pressable>
+          <Pressable style={styles.startBtn} onPress={handleStartPause}>
+            <MaterialIcons
+              name={isRunning ? "pause" : "play-arrow"}
+              size={16}
+              color={colors.white}
+            />
+            <Text style={styles.startLabel}>{btnLabel}</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+
+      {/* Celebration modal */}
+      <Modal
+        visible={celebrationVisible}
+        onClose={() => setCelebrationVisible(false)}
+      >
+        <View style={styles.celebWrap}>
+          <View style={styles.celebIcon}>
+            <MaterialIcons name="eco" size={28} color={colors.caramelAccent} />
+          </View>
+          <Text style={styles.celebBadge}>Session Registered</Text>
+          <Text style={styles.celebTitle}>Integrity Restored</Text>
+          <Text style={styles.celebBody}>
+            Beautifully executed. Today&apos;s protocol has been logged. Control
+            limits and pacing stamina indicators updated.
+          </Text>
+          <Card variant="sunken" style={styles.metricsCard}>
+            <View style={styles.metricsHeader}>
+              <Text style={styles.metricsHeaderLabel}>Session Metrics</Text>
+              <Text style={styles.metricsLoggedBadge}>Logged ✓</Text>
+            </View>
+            <View style={styles.metricRow}>
+              <Text style={styles.metricKey}>Completed Holds</Text>
+              <Text style={styles.metricVal}>{TOTAL_REPS} Reps</Text>
+            </View>
+            <View style={styles.metricRow}>
+              <Text style={styles.metricKey}>Total Tension Squeezes</Text>
+              <Text style={styles.metricVal}>{TOTAL_REPS * SQUEEZE_TIME}s</Text>
+            </View>
+          </Card>
+          <Button
+            label="Back to Dashboard"
+            onPress={() => {
+              setCelebrationVisible(false);
+              handleExit();
+              router.navigate("/");
+            }}
+          />
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.alabasterPaper },
+  content: { padding: 20, paddingBottom: 32, gap: 16 },
+
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerCenter: { alignItems: "center" },
+  headerSub: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 9,
+    letterSpacing: 2,
+    textTransform: "uppercase",
+    color: colors.sandMuted,
+  },
+  headerTitle: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 12,
+    letterSpacing: 1.2,
+    color: colors.espresso,
+  },
+  headerIcon: {
+    position: "absolute",
+    right: 0,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: `${colors.espresso}0D`,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  ringWrap: { alignItems: "center", paddingVertical: 8 },
+  phaseLabel: {
+    fontFamily: fonts.sans.extraBold,
+    fontSize: 10,
+    letterSpacing: 2.5,
+    textTransform: "uppercase",
+  },
+  digits: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 52,
+    color: colors.espresso,
+    lineHeight: 60,
+  },
+  secondsLabel: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 9,
+    letterSpacing: 1.5,
+    textTransform: "uppercase",
+    color: colors.sandMuted,
+  },
+
+  statsRow: { flexDirection: "row", gap: 12 },
+  statCard: { flex: 1, alignItems: "center" },
+  statLabel: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 9,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.sandMuted,
+    marginBottom: 4,
+  },
+  statValue: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 18,
+    color: colors.espresso,
+  },
+
+  cueHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 8,
+  },
+  cueTitle: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.espresso,
+  },
+  cueText: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 12,
+    color: colors.sandMuted,
+    lineHeight: 18,
+  },
+
+  controls: { flexDirection: "row", gap: 12, marginTop: 4 },
+  exitBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 30,
+    backgroundColor: `${colors.espresso}0D`,
+    borderWidth: 1,
+    borderColor: `${colors.espresso}1A`,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  exitLabel: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
+    letterSpacing: 1.5,
+    textTransform: "uppercase",
+    color: colors.espresso,
+  },
+  startBtn: {
+    flex: 2,
+    flexDirection: "row",
+    paddingVertical: 14,
+    borderRadius: 30,
+    backgroundColor: colors.espresso,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  startLabel: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
+    letterSpacing: 1.5,
+    textTransform: "uppercase",
+    color: colors.white,
+  },
+
+  celebWrap: { alignItems: "center", gap: 12 },
+  celebIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: `${colors.caramelAccent}1A`,
+    borderWidth: 1,
+    borderColor: `${colors.caramelAccent}33`,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  celebBadge: {
+    fontFamily: fonts.sans.extraBold,
+    fontSize: 9,
+    letterSpacing: 2,
+    textTransform: "uppercase",
+    color: colors.caramelAccent,
+  },
+  celebTitle: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 22,
+    color: colors.espresso,
+  },
+  celebBody: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 12,
+    color: colors.sandMuted,
+    textAlign: "center",
+    lineHeight: 18,
+  },
+  metricsCard: { width: "100%", gap: 8 },
+  metricsHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 4,
+  },
+  metricsHeaderLabel: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 9,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.sandMuted,
+  },
+  metricsLoggedBadge: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 9,
+    color: colors.caramelAccent,
+  },
+  metricRow: { flexDirection: "row", justifyContent: "space-between" },
+  metricKey: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 12,
+    color: colors.sandMuted,
+  },
+  metricVal: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 12,
+    color: colors.espresso,
+  },
+});
