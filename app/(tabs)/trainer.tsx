@@ -1,30 +1,40 @@
-import { MaterialIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { RingTimer } from "@/components/ui/ring-timer";
-import { colors, fonts } from "../../theme";
-
-const SQUEEZE_TIME = 5;
-const REST_TIME = 5;
-const TOTAL_REPS = 10;
+import { colors, fonts } from "@/theme";
+import { MaterialIcons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useProgram } from "../../context/ProgramContext";
 
 type Phase = "idle" | "squeeze" | "rest" | "completed";
 
 const FOCUS_CUES: Record<string, string> = {
-  idle: "Sit comfortably. Focus your posture and drop your shoulders. Contraction session will auto-initiate shortly.",
+  idle: "Sit comfortably. Focus your posture and drop your shoulders.",
   squeeze:
-    "Directly elevate the PC muscle. Hold deep, steady, and keep your surrounding abdominal tissue loose.",
-  rest: "Completely release. Let your pelvis settle. Giving the pelvic structure room to rest builds long-term hold power.",
+    "Directly elevate the PC muscle. Hold deep, steady, and keep surrounding abdominal tissue loose.",
+  rest: "Completely release. Let your pelvis settle. Full release during rest is as important as the contraction.",
 };
 
 export default function TrainerScreen() {
   const router = useRouter();
+  const { currentBlock, isLoading, logCompletedSession, activeWorkout } =
+    useProgram();
+  const workout = activeWorkout;
+  const SQUEEZE_TIME = workout?.slow_hold_seconds ?? 5;
+  const REST_TIME = workout?.slow_rest_seconds ?? 5;
+  const TOTAL_REPS = workout?.slow_reps ?? 10;
+
   const [phase, setPhase] = useState<Phase>("idle");
   const [isRunning, setIsRunning] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(SQUEEZE_TIME);
@@ -32,13 +42,17 @@ export default function TrainerScreen() {
   const [totalHoldSeconds, setTotalHoldSeconds] = useState(0);
   const [celebrationVisible, setCelebrationVisible] = useState(false);
 
+  // Reset timer values if workout definition changes
+  useEffect(() => {
+    if (phase === "idle") {
+      setSecondsLeft(SQUEEZE_TIME);
+    }
+  }, [SQUEEZE_TIME]);
+
   const phaseTotal = phase === "rest" ? REST_TIME : SQUEEZE_TIME;
   const progress =
     phase === "idle" ? 0 : (phaseTotal - secondsLeft) / phaseTotal;
 
-  // Recursive setTimeout pattern — avoids stale closure issues
-  // that useInterval hooks commonly have with fast-changing state.
-  // Each render with new secondsLeft/phase schedules the next tick.
   useEffect(() => {
     if (!isRunning) return;
     const id = setTimeout(() => {
@@ -81,6 +95,13 @@ export default function TrainerScreen() {
     setTotalHoldSeconds(0);
   };
 
+  const handleSessionComplete = async () => {
+    await logCompletedSession(TOTAL_REPS);
+    setCelebrationVisible(false);
+    handleExit();
+    router.navigate("/");
+  };
+
   const phaseLabel =
     phase === "idle"
       ? "PREPARING"
@@ -100,6 +121,17 @@ export default function TrainerScreen() {
         ? "Pause Training"
         : "Resume Holds";
 
+  if (isLoading && !currentBlock) {
+    return (
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator color={colors.caramelAccent} />
+          <Text style={styles.loadingText}>Loading your workout...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <ScrollView
@@ -109,7 +141,9 @@ export default function TrainerScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerCenter}>
-            <Text style={styles.headerSub}>Trainer Mode</Text>
+            <Text style={styles.headerSub}>
+              Week {currentBlock?.week_number} · {currentBlock?.focus_area}
+            </Text>
             <Text style={styles.headerTitle}>SQUEEZE & HOLD</Text>
           </View>
           <View style={styles.headerIcon}>
@@ -118,6 +152,16 @@ export default function TrainerScreen() {
               size={16}
               color={colors.espresso}
             />
+          </View>
+        </View>
+
+        {/* Protocol pill */}
+        <View style={styles.protocolRow}>
+          <View style={styles.protocolPill}>
+            <Text style={styles.protocolText}>
+              {SQUEEZE_TIME}s hold · {REST_TIME}s rest · {TOTAL_REPS} reps ·{" "}
+              {workout?.sets_per_day ?? 3} sets/day
+            </Text>
           </View>
         </View>
 
@@ -161,7 +205,35 @@ export default function TrainerScreen() {
           <Text style={styles.cueText}>
             {FOCUS_CUES[phase] ?? FOCUS_CUES.idle}
           </Text>
+          {currentBlock?.coach_note && phase === "idle" && (
+            <Text
+              style={[styles.cueText, { marginTop: 8, fontStyle: "italic" }]}
+            >
+              {currentBlock.coach_note}
+            </Text>
+          )}
         </Card>
+
+        {/* Supplementary exercises */}
+        {workout?.supplementary && workout.supplementary.length > 0 && (
+          <Card variant="sunken">
+            <Text style={styles.suppTitle}>This Week&apos;s Supplementary</Text>
+            {workout.supplementary.map((ex) => (
+              <View key={ex.key} style={styles.suppItem}>
+                <MaterialIcons
+                  name="fiber-manual-record"
+                  size={6}
+                  color={colors.caramelAccent}
+                  style={{ marginTop: 5 }}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.suppName}>{ex.name}</Text>
+                  <Text style={styles.suppDesc}>{ex.description}</Text>
+                </View>
+              </View>
+            ))}
+          </Card>
+        )}
 
         {/* Controls */}
         <View style={styles.controls}>
@@ -191,8 +263,8 @@ export default function TrainerScreen() {
           <Text style={styles.celebBadge}>Session Registered</Text>
           <Text style={styles.celebTitle}>Integrity Restored</Text>
           <Text style={styles.celebBody}>
-            Beautifully executed. Today&apos;s protocol has been logged. Control
-            limits and pacing stamina indicators updated.
+            Beautifully executed. Week {currentBlock?.week_number} session
+            logged. Control limits and pacing stamina indicators updated.
           </Text>
           <Card variant="sunken" style={styles.metricsCard}>
             <View style={styles.metricsHeader}>
@@ -204,18 +276,15 @@ export default function TrainerScreen() {
               <Text style={styles.metricVal}>{TOTAL_REPS} Reps</Text>
             </View>
             <View style={styles.metricRow}>
-              <Text style={styles.metricKey}>Total Tension Squeezes</Text>
-              <Text style={styles.metricVal}>{TOTAL_REPS * SQUEEZE_TIME}s</Text>
+              <Text style={styles.metricKey}>Total Tension Time</Text>
+              <Text style={styles.metricVal}>{totalHoldSeconds}s</Text>
+            </View>
+            <View style={styles.metricRow}>
+              <Text style={styles.metricKey}>Hold Duration</Text>
+              <Text style={styles.metricVal}>{SQUEEZE_TIME}s per rep</Text>
             </View>
           </Card>
-          <Button
-            label="Back to Dashboard"
-            onPress={() => {
-              setCelebrationVisible(false);
-              handleExit();
-              router.navigate("/");
-            }}
-          />
+          <Button label="Back to Dashboard" onPress={handleSessionComplete} />
         </View>
       </Modal>
     </SafeAreaView>
@@ -225,19 +294,35 @@ export default function TrainerScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.alabasterPaper },
   content: { padding: 20, paddingBottom: 32, gap: 16 },
+  loadingWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+  },
+  loadingText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 13,
+    color: colors.sandMuted,
+  },
 
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 44, // reserves space on both sides for the icon
   },
-  headerCenter: { alignItems: "center" },
+  headerCenter: {
+    alignItems: "center",
+    flex: 1,
+  },
   headerSub: {
     fontFamily: fonts.sans.bold,
     fontSize: 9,
-    letterSpacing: 2,
+    letterSpacing: 1.5,
     textTransform: "uppercase",
     color: colors.sandMuted,
+    textAlign: "center",
   },
   headerTitle: {
     fontFamily: fonts.sans.bold,
@@ -254,6 +339,19 @@ const styles = StyleSheet.create({
     backgroundColor: `${colors.espresso}0D`,
     alignItems: "center",
     justifyContent: "center",
+  },
+
+  protocolRow: { alignItems: "center" },
+  protocolPill: {
+    backgroundColor: `${colors.caramelAccent}1A`,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  protocolText: {
+    fontFamily: fonts.sans.semiBold,
+    fontSize: 11,
+    color: colors.caramelAccent,
   },
 
   ringWrap: { alignItems: "center", paddingVertical: 8 },
@@ -311,6 +409,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.sandMuted,
     lineHeight: 18,
+  },
+
+  suppTitle: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: colors.espresso,
+    marginBottom: 10,
+  },
+  suppItem: { flexDirection: "row", gap: 8, marginBottom: 10 },
+  suppName: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 12,
+    color: colors.espresso,
+    marginBottom: 2,
+  },
+  suppDesc: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 11,
+    color: colors.sandMuted,
+    lineHeight: 16,
   },
 
   controls: { flexDirection: "row", gap: 12, marginTop: 4 },

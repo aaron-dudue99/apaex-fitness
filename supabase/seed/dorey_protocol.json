@@ -1,0 +1,281 @@
+{
+  "program": {
+    "title": "Tala Stamina Protocol",
+    "description": "A 12-week progressive pelvic floor training program. Kegel parameters are sourced directly from BAUS (Jan 2025) and Prostate Cancer UK (April 2025) clinical guidelines. Supplementary movements follow standard physiotherapy companion exercise principles.",
+    "sources": [
+      "British Association of Urological Surgeons (BAUS) — Pelvic Floor Exercises Leaflet F25/023, Jan 2025",
+      "Prostate Cancer UK — Pelvic Floor Muscle Exercises Fact Sheet, April 2025"
+    ],
+    "audience": "General Fitness & Performance",
+    "duration_weeks": 12
+  },
+  "supplementary_exercise_library": {
+    "glute_bridge": {
+      "name": "Glute Bridge",
+      "description": "Lie on your back with knees bent, feet flat on the floor hip-width apart. Slowly lift your hips until your body forms a straight line from knees to shoulders. Squeeze your glutes at the top, hold briefly, then lower slowly. Keep your abdomen relaxed — do not tighten your pelvic floor during the lift.",
+      "reps": 10,
+      "sets": 2,
+      "rest_seconds": 30
+    },
+    "deep_squat": {
+      "name": "Deep Squat (Pelvic Opener)",
+      "description": "Stand with feet shoulder-width apart, toes slightly turned out. Slowly lower into a deep squat, keeping your heels on the floor. Hold the bottom position for 3–5 seconds, allowing the pelvic floor to fully relax and lengthen. Rise slowly. This is a release movement — do not contract your pelvic floor during it.",
+      "reps": 8,
+      "sets": 2,
+      "rest_seconds": 30
+    },
+    "butterfly_stretch": {
+      "name": "Butterfly Stretch (Pelvic Release)",
+      "description": "Sit on the floor with the soles of your feet pressed together, knees falling out to the sides. Hold your feet with both hands and gently press your knees toward the floor using your elbows. Hold for 20–30 seconds, breathing deeply and allowing the inner thigh and pelvic floor to fully release. This is a passive stretch — do not contract.",
+      "hold_seconds": 30,
+      "sets": 3,
+      "rest_seconds": 15
+    },
+    "pelvic_tilt": {
+      "name": "Pelvic Tilt",
+      "description": "Lie on your back with knees bent, feet flat on the floor. Gently flatten your lower back against the floor by tightening your abdominal muscles slightly and tilting your pelvis upward. Hold for 5 seconds, then release. This activates the deep stabilising muscles that support pelvic floor function.",
+      "hold_seconds": 5,
+      "reps": 10,
+      "sets": 2,
+      "rest_seconds": 20
+    }
+  },
+  "blocks": [
+    {
+      "week_number": 1,
+      "title": "Neuromuscular Identification",
+      "focus_area": "Finding & Isolating the Correct Muscles",
+      "position": "sitting",
+      "source_note": "BAUS: 'sit or lie comfortably with muscles of thighs, buttock and abdomen relaxed' — sitting is the recommended starting position for beginners.",
+      "coach_note": "Your only goal this week is finding the right muscles. Tighten the ring of muscle around your back passage as if stopping wind — then at the same time, imagine stopping urine mid-flow. You should feel the base of your penis lift slightly. If your buttocks, thighs or abdomen tighten, that is the wrong muscle. Keep breathing normally throughout.",
+      "workout": {
+        "slow_reps": 8,
+        "slow_hold_seconds": 3,
+        "slow_rest_seconds": 5,
+        "fast_reps": 5,
+        "fast_hold_seconds": 1,
+        "fast_rest_seconds": 2,
+        "sets_per_day": 3,
+        "supplementary": []
+      }
+    },
+    {
+      "week_number": 2,
+      "title": "Neuromuscular Identification",
+      "focus_area": "Isolation Confirmation",
+      "position": "sitting",
+      "source_note": "BAUS: 'try not to squeeze your buttocks, thighs or abdominal muscles' — isolation must be confirmed before load increases.",
+      "coach_note": "You should now be able to reliably contract without compensating muscles engaging. This week increase the hold to 5 seconds — BAUS specifies counting to five as the foundational hold. Slow and controlled. Release fully between every rep — a partial release prevents full recovery.",
+      "workout": {
+        "slow_reps": 8,
+        "slow_hold_seconds": 5,
+        "slow_rest_seconds": 5,
+        "fast_reps": 8,
+        "fast_hold_seconds": 1,
+        "fast_rest_seconds": 1,
+        "sets_per_day": 3,
+        "supplementary": ["pelvic_tilt"]
+      }
+    },
+    {
+      "week_number": 3,
+      "title": "Endurance Foundation",
+      "focus_area": "Slow-Twitch Fibre Recruitment",
+      "position": "sitting",
+      "source_note": "PCUK: 'You might find that you can't hold the lift for 10 seconds to start with. Just hold it for as long as you can and try to build up to 10 seconds.'",
+      "coach_note": "Hold duration extends to 6 seconds this week. The rest equals the hold — this ratio is deliberate. PCUK is clear: it is more important to do the exercises correctly than to complete the full duration. If form breaks, stop the rep and rest. Never sacrifice quality for volume.",
+      "workout": {
+        "slow_reps": 8,
+        "slow_hold_seconds": 6,
+        "slow_rest_seconds": 6,
+        "fast_reps": 8,
+        "fast_hold_seconds": 1,
+        "fast_rest_seconds": 1,
+        "sets_per_day": 3,
+        "supplementary": ["pelvic_tilt", "butterfly_stretch"]
+      }
+    },
+    {
+      "week_number": 4,
+      "title": "Endurance Foundation",
+      "focus_area": "Slow-Twitch Fibre Load",
+      "position": "sitting",
+      "source_note": "BAUS: 'repeat this for a maximum of eight to ten squeezes. Try to make each contraction strong, slow and controlled.'",
+      "coach_note": "Reaching 8 reps at 7 seconds this week. You are now in the BAUS-specified rep range of 8–10. Concentrate on the quality of each lift — BAUS describes it as strong, slow, and controlled. The fast contractions increase to 10 this week, matching the BAUS and PCUK fast protocol exactly.",
+      "workout": {
+        "slow_reps": 8,
+        "slow_hold_seconds": 7,
+        "slow_rest_seconds": 7,
+        "fast_reps": 10,
+        "fast_hold_seconds": 1,
+        "fast_rest_seconds": 1,
+        "sets_per_day": 3,
+        "supplementary": ["pelvic_tilt", "butterfly_stretch", "glute_bridge"]
+      }
+    },
+    {
+      "week_number": 5,
+      "title": "Clinical Threshold",
+      "focus_area": "Reaching Peak Hold Duration",
+      "position": "sitting_and_lying",
+      "source_note": "PCUK: 'Slowly tighten the muscles so you feel a lifting sensation. Try to hold this lift for 10 seconds. Keep breathing normally. Slowly relax the muscles and rest for 10 seconds. Aim to repeat the lift and rest up to 10 times.'",
+      "coach_note": "This week you reach the clinically specified peak: 10-second hold, 10-second rest, 10 reps — the exact parameters documented in both BAUS and Prostate Cancer UK guidelines. You are now training at the verified clinical standard. Begin adding a lying-down set this week as both sources specify multiple positions.",
+      "workout": {
+        "slow_reps": 10,
+        "slow_hold_seconds": 10,
+        "slow_rest_seconds": 10,
+        "fast_reps": 10,
+        "fast_hold_seconds": 1,
+        "fast_rest_seconds": 1,
+        "sets_per_day": 3,
+        "supplementary": ["glute_bridge", "butterfly_stretch"]
+      }
+    },
+    {
+      "week_number": 6,
+      "title": "Clinical Threshold",
+      "focus_area": "Consolidating Peak Parameters",
+      "position": "sitting_and_lying",
+      "source_note": "PCUK: 'You'll need to keep doing the exercises for the rest of your life, but once your pelvic floor muscles are strong, you should be able to do fewer exercises.'",
+      "coach_note": "Consolidate the 10-second hold. Consistency at this level is what drives physiological adaptation. PCUK notes you may see small improvements each week but real difference takes up to three months — you are building that foundation now. Add bridges and squats as pelvic openers to complement the hold work.",
+      "workout": {
+        "slow_reps": 10,
+        "slow_hold_seconds": 10,
+        "slow_rest_seconds": 10,
+        "fast_reps": 10,
+        "fast_hold_seconds": 1,
+        "fast_rest_seconds": 1,
+        "sets_per_day": 3,
+        "supplementary": ["glute_bridge", "deep_squat", "butterfly_stretch"]
+      }
+    },
+    {
+      "week_number": 7,
+      "title": "Positional Challenge",
+      "focus_area": "Gravity Resistance — Three Positions",
+      "position": "sitting_lying_standing",
+      "source_note": "BAUS: 'The exercises can be performed standing, sitting or lying down.' PCUK: 'You can practice doing them while sitting, standing or lying down — whichever you prefer. But when you feel able and ready you should try to do these exercises standing.'",
+      "coach_note": "Both clinical sources specify standing as the progression position. From this week: one set sitting, one set lying, one set standing. Gravity challenges the pelvic floor differently in each position — standing is significantly harder. If standing reps drop to 8 instead of 10, that is acceptable. Never compensate by gripping glutes or thighs.",
+      "workout": {
+        "slow_reps": 10,
+        "slow_hold_seconds": 10,
+        "slow_rest_seconds": 10,
+        "fast_reps": 10,
+        "fast_hold_seconds": 1,
+        "fast_rest_seconds": 1,
+        "sets_per_day": 3,
+        "supplementary": [
+          "glute_bridge",
+          "deep_squat",
+          "butterfly_stretch",
+          "pelvic_tilt"
+        ]
+      }
+    },
+    {
+      "week_number": 8,
+      "title": "Positional Challenge",
+      "focus_area": "Gravity Resistance — Consolidation",
+      "position": "sitting_lying_standing",
+      "source_note": "BAUS: 'the exercises can be performed standing, sitting or lying down and walking.' Walking is introduced as a fourth challenge position.",
+      "coach_note": "Continue the three-position protocol. BAUS also mentions walking as a position — try 5 pelvic floor contractions while walking slowly at the end of each day as a functional integration exercise. This trains the muscle to engage during real movement, not just controlled stillness.",
+      "workout": {
+        "slow_reps": 10,
+        "slow_hold_seconds": 10,
+        "slow_rest_seconds": 10,
+        "fast_reps": 10,
+        "fast_hold_seconds": 1,
+        "fast_rest_seconds": 1,
+        "sets_per_day": 3,
+        "supplementary": ["glute_bridge", "deep_squat", "butterfly_stretch"]
+      }
+    },
+    {
+      "week_number": 9,
+      "title": "Volume Build",
+      "focus_area": "BAUS Upper Rep Range",
+      "position": "sitting_lying_standing",
+      "source_note": "BAUS: 'repeat this for a maximum of eight to ten squeezes' and '4-5 times every day'. Increasing daily frequency toward the upper BAUS recommendation.",
+      "coach_note": "You have held peak parameters for 4 weeks. BAUS specifies up to 4–5 sets per day as the full protocol frequency. This week adds a fourth set — space them out through the day, e.g. morning, midday, afternoon, evening. PCUK warns not to overdo it as muscles tire — if you notice fatigue by the fourth set, drop it and maintain three.",
+      "workout": {
+        "slow_reps": 10,
+        "slow_hold_seconds": 10,
+        "slow_rest_seconds": 10,
+        "fast_reps": 10,
+        "fast_hold_seconds": 1,
+        "fast_rest_seconds": 1,
+        "sets_per_day": 4,
+        "supplementary": [
+          "glute_bridge",
+          "deep_squat",
+          "butterfly_stretch",
+          "pelvic_tilt"
+        ]
+      }
+    },
+    {
+      "week_number": 10,
+      "title": "Volume Build",
+      "focus_area": "Full BAUS Frequency",
+      "position": "sitting_lying_standing",
+      "source_note": "BAUS: 'repeat this whole exercise routine at least four to five times every day.'",
+      "coach_note": "Full BAUS frequency: 5 sets per day. PCUK recommends tightening the pelvic floor before lifting, coughing, or rising from a chair — begin integrating this habit this week. These functional contractions are in addition to your formal sets, not instead of them.",
+      "workout": {
+        "slow_reps": 10,
+        "slow_hold_seconds": 10,
+        "slow_rest_seconds": 10,
+        "fast_reps": 10,
+        "fast_hold_seconds": 1,
+        "fast_rest_seconds": 1,
+        "sets_per_day": 5,
+        "supplementary": ["glute_bridge", "deep_squat", "butterfly_stretch"]
+      }
+    },
+    {
+      "week_number": 11,
+      "title": "Full Protocol",
+      "focus_area": "Complete Clinical Standard",
+      "position": "sitting_lying_standing",
+      "source_note": "Both BAUS and PCUK specify: 10 slow reps at 10s hold/10s rest, 10 fast reps at 1s, performed in multiple positions, 3–5 times daily.",
+      "coach_note": "You are now executing the complete, unadulterated clinical protocol as specified by both BAUS and Prostate Cancer UK. 10 slow holds at 10 seconds, 10 fast flicks, in all three positions, five times a day. Both sources note that visible results take up to three months — trust the process.",
+      "workout": {
+        "slow_reps": 10,
+        "slow_hold_seconds": 10,
+        "slow_rest_seconds": 10,
+        "fast_reps": 10,
+        "fast_hold_seconds": 1,
+        "fast_rest_seconds": 1,
+        "sets_per_day": 5,
+        "supplementary": [
+          "glute_bridge",
+          "deep_squat",
+          "butterfly_stretch",
+          "pelvic_tilt"
+        ]
+      }
+    },
+    {
+      "week_number": 12,
+      "title": "Full Protocol",
+      "focus_area": "Transition to Lifelong Maintenance",
+      "position": "sitting_lying_standing",
+      "source_note": "PCUK: 'You'll need to keep doing the exercises for the rest of your life, but once your pelvic floor muscles are strong, you should be able to do fewer exercises. Keep doing some exercises each day — otherwise the muscles will get weaker again.'",
+      "coach_note": "Final structured week. After this, PCUK recommends transitioning to a maintenance schedule: 3 sets per day, every day, for life. The muscle will weaken again without maintenance. You have built a strong foundation over 12 weeks — the work from here is simply keeping what you built.",
+      "workout": {
+        "slow_reps": 10,
+        "slow_hold_seconds": 10,
+        "slow_rest_seconds": 10,
+        "fast_reps": 10,
+        "fast_hold_seconds": 1,
+        "fast_rest_seconds": 1,
+        "sets_per_day": 5,
+        "supplementary": [
+          "glute_bridge",
+          "deep_squat",
+          "butterfly_stretch",
+          "pelvic_tilt"
+        ]
+      }
+    }
+  ]
+}

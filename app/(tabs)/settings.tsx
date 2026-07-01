@@ -1,19 +1,24 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { colors, fonts } from "@/theme";
 import { MaterialIcons } from "@expo/vector-icons";
 import Slider from "@react-native-community/slider";
 import { useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Animated,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { colors, fonts } from "../../theme";
+import { useAuth } from "../../context/AuthContext";
+import { useProgram } from "../../context/ProgramContext";
 
+// ── Toggle ────────────────────────────────────────────────────────
 function Toggle({
   value,
   onValueChange,
@@ -52,6 +57,7 @@ function Toggle({
   );
 }
 
+// ── Slider row ────────────────────────────────────────────────────
 function SliderControl({
   icon,
   iconColor,
@@ -76,7 +82,7 @@ function SliderControl({
   maxLabel: string;
 }) {
   return (
-    <Card variant="solid" style={styles.sliderCard}>
+    <View style={styles.sliderRow}>
       <View style={styles.sliderHeader}>
         <View style={styles.sliderHeaderLeft}>
           <MaterialIcons name={icon as any} size={14} color={iconColor} />
@@ -104,25 +110,74 @@ function SliderControl({
         <Text style={styles.sliderRangeText}>{minLabel}</Text>
         <Text style={styles.sliderRangeText}>{maxLabel}</Text>
       </View>
-    </Card>
+    </View>
   );
 }
 
-export default function SettingsScreen() {
-  const [squeezeTime, setSqueezeTime] = useState(5);
-  const [restTime, setRestTime] = useState(5);
-  const [dailyReps, setDailyReps] = useState(10);
-  const [notifications, setNotifications] = useState(false);
+// ── Section header ────────────────────────────────────────────────
+function SectionHeader({ title }: { title: string }) {
+  return <Text style={styles.sectionHeader}>{title}</Text>;
+}
 
-  const handleReset = () => {
-    setSqueezeTime(5);
-    setRestTime(5);
-    setDailyReps(10);
+// ── Main screen ───────────────────────────────────────────────────
+export default function SettingsScreen() {
+  const { signOut } = useAuth();
+  const { userState, updateUserState, resetProgress, program, currentBlock } =
+    useProgram();
+
+  const [displayName, setDisplayName] = useState(userState.displayName);
+  const [currentWeek, setCurrentWeek] = useState(userState.currentWeek);
+  const [notificationsOn, setNotificationsOn] = useState(
+    userState.notificationsOn,
+  );
+  const [customPlanEnabled, setCustomPlanEnabled] = useState(
+    userState.customPlanEnabled,
+  );
+  const [customSqueezeTime, setCustomSqueezeTime] = useState(
+    userState.customSqueezeTime,
+  );
+  const [customRestTime, setCustomRestTime] = useState(
+    userState.customRestTime,
+  );
+  const [customDailyReps, setCustomDailyReps] = useState(
+    userState.customDailyReps,
+  );
+
+  const handleSave = async () => {
+    await updateUserState({
+      displayName,
+      currentWeek,
+      notificationsOn,
+      customPlanEnabled,
+      customSqueezeTime,
+      customRestTime,
+      customDailyReps,
+    });
+    Alert.alert("Saved", "Your settings have been updated.");
   };
 
-  const handleSave = () => {
-    // Will persist to storage in integration phase
-    console.log("Saved:", { squeezeTime, restTime, dailyReps, notifications });
+  const handleResetProgress = () => {
+    Alert.alert(
+      "Reset Progress",
+      "This will reset your streak, completed reps, and return you to Week 1. Your settings will be kept. This cannot be undone.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Reset",
+          style: "destructive",
+          onPress: async () => {
+            await resetProgress();
+            setCurrentWeek(1);
+          },
+        },
+      ],
+    );
+  };
+
+  const handleResetCustom = () => {
+    setCustomSqueezeTime(5);
+    setCustomRestTime(5);
+    setCustomDailyReps(10);
   };
 
   return (
@@ -137,63 +192,221 @@ export default function SettingsScreen() {
             <Text style={styles.headerSub}>Preferences</Text>
             <Text style={styles.headerTitle}>Your Training Config</Text>
           </View>
-          <Pressable style={styles.resetBtn} onPress={handleReset}>
-            <Text style={styles.resetBtnText}>Reset</Text>
-          </Pressable>
         </View>
 
-        {/* Tip card */}
-        <Card variant="sunken">
-          <Text style={styles.tipText}>
-            Modulating your contraction periods correctly prevents systemic
-            muscle fatigue. Over-tightening is a common setback — ensure holds
-            do not outlast comfortable rest cycles.
-          </Text>
+        {/* ── Profile ── */}
+        <SectionHeader title="Profile" />
+        <Card variant="solid" style={styles.inputCard}>
+          <View style={styles.inputRow}>
+            <MaterialIcons
+              name="person-outline"
+              size={16}
+              color={colors.sandMuted}
+            />
+            <TextInput
+              style={styles.textInput}
+              value={displayName}
+              onChangeText={setDisplayName}
+              placeholder="Display name"
+              placeholderTextColor={`${colors.sandMuted}99`}
+            />
+          </View>
         </Card>
 
-        {/* Squeeze slider */}
-        <SliderControl
-          icon="timer"
-          iconColor={colors.caramelAccent}
-          label="Squeeze Phase Duration"
-          value={squeezeTime}
-          min={3}
-          max={15}
-          suffix="s"
-          onValueChange={setSqueezeTime}
-          minLabel="3s Hold"
-          maxLabel="15s Hold"
-        />
+        {/* ── Program ── */}
+        <SectionHeader title="Clinical Program" />
+        <Card variant="solid">
+          <View style={styles.rowBetween}>
+            <View>
+              <Text style={styles.programTitle}>
+                {program?.title ?? "Tala Stamina Protocol"}
+              </Text>
+              <Text style={styles.programSource}>
+                BAUS & Prostate Cancer UK guidelines
+              </Text>
+            </View>
+            <View style={styles.verifiedBadge}>
+              <MaterialIcons
+                name="verified"
+                size={12}
+                color={colors.caramelAccent}
+              />
+              <Text style={styles.verifiedText}>Clinical</Text>
+            </View>
+          </View>
 
-        {/* Rest slider */}
-        <SliderControl
-          icon="hourglass-empty"
-          iconColor={colors.espresso}
-          label="Relax / Drop Duration"
-          value={restTime}
-          min={3}
-          max={15}
-          suffix="s"
-          onValueChange={setRestTime}
-          minLabel="3s Rest"
-          maxLabel="15s Rest"
-        />
+          {/* Current week selector */}
+          <View style={styles.weekSelector}>
+            <Text style={styles.weekSelectorLabel}>Current Week</Text>
+            <View style={styles.weekControls}>
+              <Pressable
+                style={[
+                  styles.weekBtn,
+                  currentWeek <= 1 && styles.weekBtnDisabled,
+                ]}
+                onPress={() => setCurrentWeek((w) => Math.max(1, w - 1))}
+                disabled={currentWeek <= 1}
+              >
+                <MaterialIcons
+                  name="remove"
+                  size={16}
+                  color={currentWeek <= 1 ? colors.sandMuted : colors.espresso}
+                />
+              </Pressable>
+              <View style={styles.weekValue}>
+                <Text style={styles.weekValueText}>{currentWeek}</Text>
+                <Text style={styles.weekValueSub}>
+                  of {program?.duration_weeks ?? 12}
+                </Text>
+              </View>
+              <Pressable
+                style={[
+                  styles.weekBtn,
+                  currentWeek >= (program?.duration_weeks ?? 12) &&
+                    styles.weekBtnDisabled,
+                ]}
+                onPress={() =>
+                  setCurrentWeek((w) =>
+                    Math.min(program?.duration_weeks ?? 12, w + 1),
+                  )
+                }
+                disabled={currentWeek >= (program?.duration_weeks ?? 12)}
+              >
+                <MaterialIcons
+                  name="add"
+                  size={16}
+                  color={
+                    currentWeek >= (program?.duration_weeks ?? 12)
+                      ? colors.sandMuted
+                      : colors.espresso
+                  }
+                />
+              </Pressable>
+            </View>
+          </View>
 
-        {/* Daily reps slider */}
-        <SliderControl
-          icon="sync"
-          iconColor={colors.caramelAccent}
-          label="Daily Repetitions Goal"
-          value={dailyReps}
-          min={3}
-          max={25}
-          suffix=""
-          onValueChange={setDailyReps}
-          minLabel="3 reps"
-          maxLabel="25 reps"
-        />
+          {/* Current week preview */}
+          {currentBlock && (
+            <Card variant="sunken" style={styles.weekPreview}>
+              <Text style={styles.weekPreviewTitle}>{currentBlock.title}</Text>
+              <Text style={styles.weekPreviewParams}>
+                {currentBlock.workout.slow_hold_seconds}s hold ·{" "}
+                {currentBlock.workout.slow_rest_seconds}s rest ·{" "}
+                {currentBlock.workout.slow_reps} reps ·{" "}
+                {currentBlock.workout.sets_per_day} sets/day
+              </Text>
+            </Card>
+          )}
+        </Card>
 
-        {/* Notifications toggle */}
+        {/* ── Custom Plan ── */}
+        <SectionHeader title="Custom Plan Override" />
+        <Card variant="solid">
+          {/* Toggle */}
+          <View style={styles.rowBetween}>
+            <View style={styles.customToggleLeft}>
+              <View style={styles.customToggleIcon}>
+                <MaterialIcons
+                  name="tune"
+                  size={18}
+                  color={colors.caramelAccent}
+                />
+              </View>
+              <View>
+                <Text style={styles.customToggleTitle}>Power User Mode</Text>
+                <Text style={styles.customToggleSub}>
+                  {customPlanEnabled
+                    ? "Using your custom parameters"
+                    : "Following clinical protocol"}
+                </Text>
+              </View>
+            </View>
+            <Toggle
+              value={customPlanEnabled}
+              onValueChange={setCustomPlanEnabled}
+            />
+          </View>
+
+          {/* Warning when enabled */}
+          {customPlanEnabled && (
+            <Card variant="sunken" style={styles.warningCard}>
+              <View style={styles.warningRow}>
+                <MaterialIcons
+                  name="info-outline"
+                  size={14}
+                  color={colors.caramelAccent}
+                />
+                <Text style={styles.warningText}>
+                  Custom parameters override the clinical protocol. The Dorey
+                  progression will pause while custom mode is active.
+                </Text>
+              </View>
+            </Card>
+          )}
+        </Card>
+
+        {/* Sliders — shown always, disabled visual when custom off */}
+        <Card
+          variant="solid"
+          style={[!customPlanEnabled && styles.disabledSection]}
+        >
+          <View style={[styles.rowBetween, { marginBottom: 16 }]}>
+            <Text style={styles.sliderSectionTitle}>Custom Parameters</Text>
+            <Pressable onPress={handleResetCustom}>
+              <Text style={styles.resetCustomText}>Reset defaults</Text>
+            </Pressable>
+          </View>
+
+          <SliderControl
+            icon="timer"
+            iconColor={
+              customPlanEnabled ? colors.caramelAccent : colors.sandMuted
+            }
+            label="Squeeze Phase Duration"
+            value={customSqueezeTime}
+            min={3}
+            max={15}
+            suffix="s"
+            onValueChange={setCustomSqueezeTime}
+            minLabel="3s Hold"
+            maxLabel="15s Hold"
+          />
+          <View style={styles.sliderDivider} />
+          <SliderControl
+            icon="hourglass-empty"
+            iconColor={customPlanEnabled ? colors.espresso : colors.sandMuted}
+            label="Relax / Drop Duration"
+            value={customRestTime}
+            min={3}
+            max={15}
+            suffix="s"
+            onValueChange={setCustomRestTime}
+            minLabel="3s Rest"
+            maxLabel="15s Rest"
+          />
+          <View style={styles.sliderDivider} />
+          <SliderControl
+            icon="sync"
+            iconColor={
+              customPlanEnabled ? colors.caramelAccent : colors.sandMuted
+            }
+            label="Daily Repetitions Goal"
+            value={customDailyReps}
+            min={3}
+            max={25}
+            suffix=""
+            onValueChange={setCustomDailyReps}
+            minLabel="3 reps"
+            maxLabel="25 reps"
+          />
+
+          {!customPlanEnabled && (
+            <View style={styles.disabledOverlay} pointerEvents="none" />
+          )}
+        </Card>
+
+        {/* ── Notifications ── */}
+        <SectionHeader title="Reminders" />
         <Card variant="solid" style={styles.notifRow}>
           <View style={styles.notifLeft}>
             <View style={styles.notifIconWrap}>
@@ -210,10 +423,42 @@ export default function SettingsScreen() {
               </Text>
             </View>
           </View>
-          <Toggle value={notifications} onValueChange={setNotifications} />
+          <Toggle value={notificationsOn} onValueChange={setNotificationsOn} />
         </Card>
 
-        <Button label="Save Configuration Plan" onPress={handleSave} />
+        {/* ── Save ── */}
+        <Button label="Save Configuration" onPress={handleSave} />
+
+        {/* ── Danger zone ── */}
+        <SectionHeader title="Danger Zone" />
+        <Card variant="solid">
+          <View style={styles.rowBetween}>
+            <View>
+              <Text style={styles.resetTitle}>Reset All Progress</Text>
+              <Text style={styles.resetSub}>
+                Clears streak, reps and returns to Week 1. Settings kept.
+              </Text>
+            </View>
+            <Pressable style={styles.resetBtn} onPress={handleResetProgress}>
+              <Text style={styles.resetBtnText}>Reset</Text>
+            </Pressable>
+          </View>
+        </Card>
+
+        <SectionHeader title="Account" />
+        <Card variant="solid">
+          <View style={styles.rowBetween}>
+            <View>
+              <Text style={styles.resetTitle}>Sign Out</Text>
+              <Text style={styles.resetSub}>You can sign back in anytime.</Text>
+            </View>
+            <Pressable style={styles.resetBtn} onPress={signOut}>
+              <Text style={styles.resetBtnText}>Sign Out</Text>
+            </Pressable>
+          </View>
+        </Card>
+
+        <View style={{ height: 8 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -221,12 +466,13 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.alabasterPaper },
-  content: { padding: 20, paddingBottom: 32, gap: 16 },
+  content: { padding: 20, paddingBottom: 32, gap: 12 },
 
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    marginBottom: 4,
   },
   headerSub: {
     fontFamily: fonts.sans.bold,
@@ -238,31 +484,173 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontFamily: fonts.serif.semiBold,
     fontStyle: "italic",
-    fontSize: 18,
+    fontSize: 20,
     color: colors.espresso,
   },
-  resetBtn: {
+
+  sectionHeader: {
+    fontFamily: fonts.sans.extraBold,
+    fontSize: 9,
+    letterSpacing: 2,
+    textTransform: "uppercase",
+    color: colors.sandMuted,
+    marginTop: 8,
+    marginBottom: 2,
+  },
+
+  // Profile
+  inputCard: { paddingVertical: 12 },
+  inputRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  textInput: {
+    flex: 1,
+    fontFamily: fonts.sans.regular,
+    fontSize: 14,
+    color: colors.espresso,
+  },
+
+  // Program
+  rowBetween: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  programTitle: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 13,
+    color: colors.espresso,
+  },
+  programSource: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 10,
+    color: colors.sandMuted,
+    marginTop: 2,
+  },
+  verifiedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: `${colors.caramelAccent}1A`,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  verifiedText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 9,
+    color: colors.caramelAccent,
+  },
+
+  weekSelector: { marginTop: 16 },
+  weekSelectorLabel: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: colors.sandMuted,
+    marginBottom: 10,
+  },
+  weekControls: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 20,
+  },
+  weekBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: `${colors.espresso}0D`,
     borderWidth: 1,
     borderColor: `${colors.espresso}1A`,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  resetBtnText: {
+  weekBtnDisabled: { opacity: 0.3 },
+  weekValue: { alignItems: "center", minWidth: 60 },
+  weekValueText: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 32,
+    color: colors.espresso,
+    lineHeight: 36,
+  },
+  weekValueSub: {
+    fontFamily: fonts.sans.semiBold,
+    fontSize: 9,
+    color: colors.sandMuted,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+  },
+  weekPreview: { marginTop: 12 },
+  weekPreviewTitle: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 12,
+    color: colors.espresso,
+    marginBottom: 2,
+  },
+  weekPreviewParams: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 11,
+    color: colors.caramelAccent,
+  },
+
+  // Custom plan
+  customToggleLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    flex: 1,
+  },
+  customToggleIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: `${colors.caramelAccent}0D`,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  customToggleTitle: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 13,
+    color: colors.espresso,
+  },
+  customToggleSub: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 10,
+    color: colors.sandMuted,
+    marginTop: 1,
+  },
+  warningCard: { marginTop: 12 },
+  warningRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  warningText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 11,
+    color: colors.sandMuted,
+    flex: 1,
+    lineHeight: 16,
+  },
+
+  // Sliders
+  disabledSection: { opacity: 0.5 },
+  disabledOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "transparent",
+  },
+  sliderSectionTitle: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 12,
+    color: colors.espresso,
+  },
+  resetCustomText: {
     fontFamily: fonts.sans.medium,
     fontSize: 11,
     color: colors.sandMuted,
   },
-
-  tipText: {
-    fontFamily: fonts.sans.regular,
-    fontSize: 12,
-    color: colors.sandMuted,
-    lineHeight: 18,
+  sliderRow: { gap: 4 },
+  sliderDivider: {
+    height: 1,
+    backgroundColor: `${colors.espresso}0D`,
+    marginVertical: 12,
   },
-
-  sliderCard: { gap: 8 },
   sliderHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -286,6 +674,7 @@ const styles = StyleSheet.create({
     color: colors.sandMuted,
   },
 
+  // Notifications
   notifRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -312,6 +701,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
 
+  // Toggle
   toggle: {
     width: 40,
     height: 22,
@@ -327,5 +717,32 @@ const styles = StyleSheet.create({
     height: 16,
     borderRadius: 8,
     backgroundColor: colors.sandMuted,
+  },
+
+  // Danger zone
+  resetTitle: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 13,
+    color: colors.espresso,
+  },
+  resetSub: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 10,
+    color: colors.sandMuted,
+    marginTop: 2,
+    maxWidth: "75%",
+  },
+  resetBtn: {
+    backgroundColor: `${colors.espresso}0D`,
+    borderWidth: 1,
+    borderColor: `${colors.espresso}1A`,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  resetBtnText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 11,
+    color: colors.espresso,
   },
 });

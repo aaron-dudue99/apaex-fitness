@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Animated, StyleSheet, View } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import { colors } from "../../theme";
 
 // react-native-svg's Circle isn't animatable by default —
@@ -20,7 +20,7 @@ export function RingTimer({
   size = 240,
   strokeWidth = 10,
   progress,
-  color = colors.caramelAccent,
+  color = colors.espresso,
   trackColor = colors.oatmealMuted,
   children,
 }: RingTimerProps) {
@@ -47,6 +47,13 @@ export function RingTimer({
   return (
     <View style={[styles.wrapper, { width: size, height: size }]}>
       <Svg width={size} height={size}>
+        <Defs>
+          <LinearGradient id="talaGradient" x1="100%" y1="100%" x2="0%" y2="0%">
+            <Stop offset="0%" stopColor={colors.espresso} />
+            <Stop offset="40%" stopColor={colors.espresso} />
+            <Stop offset="100%" stopColor={colors.caramelAccent} />
+          </LinearGradient>
+        </Defs>
         {/* Background track ring */}
         <Circle
           cx={size / 2}
@@ -61,7 +68,7 @@ export function RingTimer({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={color}
+          stroke="url(#talaGradient)"
           strokeWidth={strokeWidth}
           fill="none"
           strokeDasharray={circumference}

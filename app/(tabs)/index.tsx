@@ -3,44 +3,89 @@ import { RingTimer } from "@/components/ui/ring-timer";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useProgram } from "../../context/ProgramContext";
 import { colors, fonts } from "../../theme";
 
-const STREAK = 5;
-const COMPLETED_REPS = 5;
-const TOTAL_REPS = 10;
-const SQUEEZE_SECS = 5;
-const REST_SECS = 5;
-
 const WEEK_DAYS = ["M", "T", "W", "T", "F", "S", "S"];
-const TODAY_INDEX = 4;
-const COMPLETED_DAYS = [0, 1, 2, 3];
 
-const BAR_HEIGHTS = [32, 48, 40, 56, 64, 16, 12];
+function getDayOfWeek(): number {
+  const day = new Date().getDay();
+  // JS getDay: 0=Sun, 1=Mon ... convert to 0=Mon ... 6=Sun
+  return day === 0 ? 6 : day - 1;
+}
 
-const ROUTINE = [
-  {
-    id: 1,
-    icon: "explore",
-    title: "Groin Fitness Prep",
-    subtitle: "Bridges & squats (10 reps each)",
-  },
-  {
-    id: 2,
-    icon: "grain",
-    title: "Diaphragmatic Breaths",
-    subtitle: "Full pelvic release (2 mins)",
-  },
-];
+function getBarHeights(streak: number): number[] {
+  // Build a simple visual from streak — real session logs come later
+  return WEEK_DAYS.map((_, i) => {
+    const todayIndex = getDayOfWeek();
+    if (i > todayIndex) return 12;
+    if (i === todayIndex) return 64;
+    const diff = todayIndex - i;
+    return diff <= streak ? 48 : 16;
+  });
+}
 
 export default function HomeScreen() {
   const router = useRouter();
+  // const { currentBlock, , isLoading } = useProgram();
+
+  const {
+    currentBlock,
+    isLoading,
+    logCompletedSession,
+    activeWorkout,
+    userState,
+  } = useProgram();
+  const workout = activeWorkout;
   const [checked, setChecked] = useState<Record<number, boolean>>({});
 
   const toggleCheck = (id: number) => {
     setChecked((prev) => ({ ...prev, [id]: !prev[id] }));
   };
+
+  const todayIndex = getDayOfWeek();
+  const barHeights = getBarHeights(userState.streak);
+
+  if (isLoading && !currentBlock) {
+    return (
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator color={colors.caramelAccent} />
+          <Text style={styles.loadingText}>Loading your program...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const completedReps = userState.completedRepsToday;
+  const totalReps = workout?.slow_reps ?? 10;
+  const progress = Math.min(completedReps / totalReps, 1);
+
+  const ROUTINE = [
+    {
+      id: 1,
+      icon: "explore",
+      title: "Groin Fitness Prep",
+      subtitle: workout?.include_bridges
+        ? "Bridges & squats (10 reps each)"
+        : "Gentle stretches (2 mins)",
+    },
+    {
+      id: 2,
+      icon: "grain",
+      title: "Diaphragmatic Breaths",
+      subtitle: "Full pelvic release (2 mins)",
+    },
+  ];
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
@@ -57,7 +102,9 @@ export default function HomeScreen() {
             </View>
             <View>
               <Text style={styles.headerLabel}>Today&apos;s Practice</Text>
-              <Text style={styles.headerTitle}>Quiet Control</Text>
+              <Text style={styles.headerTitle}>
+                {currentBlock?.title ?? "Quiet Control"}
+              </Text>
             </View>
           </View>
           <View style={styles.streakBadge}>
@@ -66,9 +113,30 @@ export default function HomeScreen() {
               size={14}
               color={colors.caramelAccent}
             />
-            <Text style={styles.streakText}>{STREAK} Day Streak</Text>
+            <Text style={styles.streakText}>{userState.streak} Day Streak</Text>
           </View>
         </View>
+
+        {/* ── Week badge ── */}
+        {currentBlock && (
+          <Card variant="sunken">
+            <View style={styles.rowBetween}>
+              <View>
+                <Text style={styles.weekBadgeLabel}>Current Week</Text>
+                <Text style={styles.weekBadgeTitle}>
+                  Week {currentBlock.week_number} — {currentBlock.focus_area}
+                </Text>
+              </View>
+              <View style={styles.weekNumber}>
+                <Text style={styles.weekNumberText}>
+                  {currentBlock.week_number}
+                </Text>
+                <Text style={styles.weekNumberSub}>of 12</Text>
+              </View>
+            </View>
+            <Text style={styles.coachNote}>{currentBlock.coach_note}</Text>
+          </Card>
+        )}
 
         {/* ── Consistency Roadmap ── */}
         <Card variant="solid" style={styles.section}>
@@ -78,9 +146,12 @@ export default function HomeScreen() {
           </View>
           <View style={styles.weekStrip}>
             {WEEK_DAYS.map((day, i) => {
-              const isToday = i === TODAY_INDEX;
-              const isDone = COMPLETED_DAYS.includes(i);
-              const isFuture = i > TODAY_INDEX;
+              const isToday = i === todayIndex;
+              const isDone =
+                !isToday &&
+                i < todayIndex &&
+                todayIndex - i <= userState.streak;
+              const isFuture = i > todayIndex;
 
               return (
                 <View
@@ -98,19 +169,20 @@ export default function HomeScreen() {
                     {day}
                   </Text>
                   {isToday ? (
-                    // Today shows the date number
-                    <Text style={styles.dayNumberToday}>18</Text>
+                    <Text style={styles.dayNumberToday}>
+                      {new Date().getDate()}
+                    </Text>
                   ) : isDone ? (
-                    // Completed days show checkmark
                     <MaterialIcons
                       name="check"
                       size={12}
                       color={colors.caramelAccent}
                     />
                   ) : (
-                    // Future days show next dates
                     <Text style={styles.dayNumber}>
-                      {18 + (i - TODAY_INDEX)}
+                      {new Date(
+                        Date.now() + (i - todayIndex) * 86400000,
+                      ).getDate()}
                     </Text>
                   )}
                 </View>
@@ -123,21 +195,34 @@ export default function HomeScreen() {
         <Card variant="solid" style={[styles.section, styles.rowBetween]}>
           <View style={styles.goalLeft}>
             <Text style={styles.targetFocusLabel}>Target Focus</Text>
-            <Text style={styles.goalTitle}>Performance Build</Text>
-            <Text style={styles.goalSub}>Target: {TOTAL_REPS} holds daily</Text>
-            <Pressable style={styles.customizePill}>
-              <Text style={styles.customizePillText}>Customize Plan</Text>
+            <Text style={styles.goalTitle}>
+              {currentBlock?.focus_area ?? "Performance Build"}
+            </Text>
+            <Text style={styles.goalSub}>Target: {totalReps} holds daily</Text>
+            <View style={styles.holdParams}>
+              <Text style={styles.holdParamText}>
+                {workout?.slow_hold_seconds ?? 5}s hold
+              </Text>
+              <Text style={styles.holdParamDivider}>·</Text>
+              <Text style={styles.holdParamText}>
+                {workout?.slow_rest_seconds ?? 5}s rest
+              </Text>
+              <Text style={styles.holdParamDivider}>·</Text>
+              <Text style={styles.holdParamText}>
+                {workout?.sets_per_day ?? 3} sets/day
+              </Text>
+            </View>
+            <Pressable
+              style={styles.customizePill}
+              onPress={() => router.push("/settings")}
+            >
+              <Text style={styles.customizePillText}>View Settings</Text>
             </Pressable>
           </View>
 
-          {/* Mini ring — reusing our RingTimer */}
-          <RingTimer
-            size={96}
-            strokeWidth={5}
-            progress={COMPLETED_REPS / TOTAL_REPS}
-          >
+          <RingTimer size={96} strokeWidth={5} progress={progress}>
             <Text style={styles.ringFraction}>
-              {COMPLETED_REPS}/{TOTAL_REPS}
+              {completedReps}/{totalReps}
             </Text>
             <Text style={styles.ringLabel}>Reps</Text>
           </RingTimer>
@@ -150,7 +235,6 @@ export default function HomeScreen() {
             <Text style={styles.stepsLabel}>3 steps</Text>
           </View>
 
-          {/* Checklist items 1 & 2 */}
           {ROUTINE.map((item) => (
             <Card key={item.id} variant="solid" style={styles.routineItem}>
               <View style={styles.routineLeft}>
@@ -184,7 +268,7 @@ export default function HomeScreen() {
             </Card>
           ))}
 
-          {/* Item 3 — navigates to trainer */}
+          {/* Start session item */}
           <Card
             variant="sunken"
             style={[styles.routineItem, styles.routineItemActive]}
@@ -200,7 +284,8 @@ export default function HomeScreen() {
               <View>
                 <Text style={styles.routineTitle}>Target PC Hold</Text>
                 <Text style={styles.routineSub}>
-                  {SQUEEZE_SECS}s contract • {REST_SECS}s rest
+                  {workout?.slow_hold_seconds ?? 5}s contract ·{" "}
+                  {workout?.slow_rest_seconds ?? 5}s rest
                 </Text>
               </View>
             </View>
@@ -221,12 +306,12 @@ export default function HomeScreen() {
               <Text style={styles.cardLabel}>Stamina Benchmark</Text>
               <Text style={styles.chartTitle}>Weekly Hold Threshold Trend</Text>
             </View>
-            <Text style={styles.activeCycleLabel}>Max Limit</Text>
+            <Text style={styles.activeCycleLabel}>This Week</Text>
           </View>
           <View style={styles.barChart}>
-            {BAR_HEIGHTS.map((height, i) => {
-              const isToday = i === TODAY_INDEX;
-              const isFuture = i > TODAY_INDEX;
+            {barHeights.map((height, i) => {
+              const isToday = i === todayIndex;
+              const isFuture = i > todayIndex;
               return (
                 <View
                   key={i}
@@ -255,30 +340,27 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: {
+  safe: { flex: 1, backgroundColor: colors.alabasterPaper },
+  scroll: { flex: 1 },
+  scrollContent: { padding: 20, paddingBottom: 32, gap: 16 },
+  loadingWrap: {
     flex: 1,
-    backgroundColor: colors.alabasterPaper,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
   },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 20,
-    paddingBottom: 32,
-    gap: 16,
+  loadingText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 13,
+    color: colors.sandMuted,
   },
 
-  // Header
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  headerLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
+  headerLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
   avatar: {
     width: 40,
     height: 40,
@@ -322,10 +404,42 @@ const styles = StyleSheet.create({
     color: colors.espresso,
   },
 
-  // Shared
-  section: {
-    // gap between sections handled by scrollContent gap
+  weekBadgeLabel: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 9,
+    letterSpacing: 1.5,
+    textTransform: "uppercase",
+    color: colors.caramelAccent,
+    marginBottom: 2,
   },
+  weekBadgeTitle: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 13,
+    color: colors.espresso,
+  },
+  weekNumber: { alignItems: "center" },
+  weekNumberText: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 28,
+    color: colors.espresso,
+    lineHeight: 32,
+  },
+  weekNumberSub: {
+    fontFamily: fonts.sans.semiBold,
+    fontSize: 9,
+    color: colors.sandMuted,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+  },
+  coachNote: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 11,
+    color: colors.sandMuted,
+    lineHeight: 17,
+    marginTop: 8,
+  },
+
+  section: {},
   rowBetween: {
     flexDirection: "row",
     alignItems: "center",
@@ -350,27 +464,16 @@ const styles = StyleSheet.create({
     color: colors.sandMuted,
   },
 
-  // Week strip
-  weekStrip: {
-    flexDirection: "row",
-    gap: 6,
-    marginTop: 12,
-  },
+  weekStrip: { flexDirection: "row", gap: 6, marginTop: 12 },
   dayCell: {
     flex: 1,
     alignItems: "center",
     paddingVertical: 6,
     borderRadius: 10,
   },
-  dayCellPast: {
-    backgroundColor: `${colors.espresso}0D`,
-  },
-  dayCellToday: {
-    backgroundColor: colors.espresso,
-  },
-  dayCellFuture: {
-    opacity: 0.4,
-  },
+  dayCellPast: { backgroundColor: `${colors.espresso}0D` },
+  dayCellToday: { backgroundColor: colors.espresso },
+  dayCellFuture: { opacity: 0.4 },
   dayLabel: {
     fontFamily: fonts.sans.bold,
     fontSize: 9,
@@ -378,9 +481,7 @@ const styles = StyleSheet.create({
     color: colors.sandMuted,
     marginBottom: 4,
   },
-  dayLabelToday: {
-    color: `${colors.alabasterPaper}CC`,
-  },
+  dayLabelToday: { color: `${colors.alabasterPaper}CC` },
   dayNumber: {
     fontFamily: fonts.sans.regular,
     fontSize: 10,
@@ -392,11 +493,7 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
 
-  // Goal card
-  goalLeft: {
-    gap: 4,
-    flex: 1,
-  },
+  goalLeft: { gap: 4, flex: 1 },
   targetFocusLabel: {
     fontFamily: fonts.sans.bold,
     fontSize: 9,
@@ -406,7 +503,7 @@ const styles = StyleSheet.create({
   },
   goalTitle: {
     fontFamily: fonts.serif.semiBold,
-    fontSize: 20,
+    fontSize: 18,
     color: colors.espresso,
   },
   goalSub: {
@@ -414,6 +511,18 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.sandMuted,
   },
+  holdParams: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 2,
+  },
+  holdParamText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
+    color: colors.espresso,
+  },
+  holdParamDivider: { fontSize: 10, color: colors.sandMuted },
   customizePill: {
     alignSelf: "flex-start",
     backgroundColor: `${colors.espresso}1A`,
@@ -440,23 +549,14 @@ const styles = StyleSheet.create({
     color: colors.sandMuted,
   },
 
-  // Routine items
   routineItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 8,
   },
-  routineItemActive: {
-    borderWidth: 1,
-    borderColor: `${colors.espresso}1A`,
-  },
-  routineLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    flex: 1,
-  },
+  routineItemActive: { borderWidth: 1, borderColor: `${colors.espresso}1A` },
+  routineLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
   routineIconWrap: {
     width: 40,
     height: 40,
@@ -465,9 +565,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  routineIconDark: {
-    backgroundColor: `${colors.espresso}0D`,
-  },
+  routineIconDark: { backgroundColor: `${colors.espresso}0D` },
   routineTitle: {
     fontFamily: fonts.sans.bold,
     fontSize: 12,
@@ -509,7 +607,6 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
 
-  // Bar chart
   chartTitle: {
     fontFamily: fonts.sans.bold,
     fontSize: 11,
@@ -523,29 +620,14 @@ const styles = StyleSheet.create({
     height: 80,
     marginTop: 12,
   },
-  barCol: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "flex-end",
-    gap: 6,
-  },
-  bar: {
-    width: 8,
-    borderRadius: 2,
-  },
-  barPast: {
-    backgroundColor: `${colors.espresso}1A`,
-  },
-  barToday: {
-    backgroundColor: colors.espresso,
-  },
+  barCol: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 6 },
+  bar: { width: 8, borderRadius: 2 },
+  barPast: { backgroundColor: `${colors.espresso}1A` },
+  barToday: { backgroundColor: colors.espresso },
   barLabel: {
     fontFamily: fonts.sans.bold,
     fontSize: 8,
     color: colors.sandMuted,
   },
-  barLabelToday: {
-    color: colors.espresso,
-    fontFamily: fonts.sans.extraBold,
-  },
+  barLabelToday: { color: colors.espresso, fontFamily: fonts.sans.extraBold },
 });

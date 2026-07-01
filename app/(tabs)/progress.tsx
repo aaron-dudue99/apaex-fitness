@@ -1,28 +1,16 @@
 import { Card } from "@/components/ui/card";
-import { colors, fonts } from "@/theme";
 import { MaterialIcons } from "@expo/vector-icons";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useProgram } from "../../context/ProgramContext";
+import { colors, fonts } from "../../theme";
 
-// Mock data — wired from storage in integration phase
-const STATS = {
-  streak: 5,
-  totalSessions: 23,
-  totalHoldTime: 1150,
-  bestStreak: 8,
-};
 const WEEK_DAYS = ["M", "T", "W", "T", "F", "S", "S"];
-const TODAY_INDEX = 4;
-const BAR_HEIGHTS = [32, 48, 40, 56, 64, 16, 12];
-const BAR_MAX = Math.max(...BAR_HEIGHTS);
 
-const RECENT_SESSIONS = [
-  { day: "Friday", date: "Jun 27", reps: 10, holdTime: 50 },
-  { day: "Thursday", date: "Jun 26", reps: 10, holdTime: 50 },
-  { day: "Wednesday", date: "Jun 25", reps: 8, holdTime: 40 },
-  { day: "Tuesday", date: "Jun 24", reps: 10, holdTime: 50 },
-  { day: "Monday", date: "Jun 23", reps: 6, holdTime: 30 },
-];
+function getDayOfWeek(): number {
+  const day = new Date().getDay();
+  return day === 0 ? 6 : day - 1;
+}
 
 function formatTime(s: number) {
   const m = Math.floor(s / 60);
@@ -30,7 +18,31 @@ function formatTime(s: number) {
   return m > 0 ? `${m}m ${sec}s` : `${sec}s`;
 }
 
+function getBarHeights(streak: number): number[] {
+  const todayIndex = getDayOfWeek();
+  return WEEK_DAYS.map((_, i) => {
+    if (i > todayIndex) return 12;
+    if (i === todayIndex) return 64;
+    const diff = todayIndex - i;
+    return diff <= streak ? 48 : 16;
+  });
+}
+
 export default function ProgressScreen() {
+  const { program, currentBlock, userState } = useProgram();
+  const todayIndex = getDayOfWeek();
+  const barHeights = getBarHeights(userState.streak);
+
+  // Total hold time estimate from streak × reps × hold duration
+  const holdPerSession =
+    (currentBlock?.workout.slow_reps ?? 10) *
+    (currentBlock?.workout.slow_hold_seconds ?? 5);
+  const estimatedTotalHold = userState.streak * holdPerSession;
+
+  // Week progress — how many weeks completed out of 12
+  const weeksCompleted = Math.max(0, userState.currentWeek - 1);
+  const programProgress = weeksCompleted / (program?.duration_weeks ?? 12);
+
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <ScrollView
@@ -48,27 +60,28 @@ export default function ProgressScreen() {
           {[
             {
               icon: "local-fire-department",
-              value: STATS.streak,
+              value: userState.streak,
               label: "Day Streak",
+              color: colors.caramelAccent,
             },
             {
               icon: "self-improvement",
-              value: STATS.totalSessions,
-              label: "Sessions",
+              value: userState.currentWeek,
+              label: "Current Week",
+              color: colors.espresso,
             },
             {
-              icon: "emoji-events",
-              value: STATS.bestStreak,
-              label: "Best Streak",
+              icon: "fitness-center",
+              value: userState.completedRepsToday,
+              label: "Reps Today",
+              color: colors.caramelAccent,
             },
           ].map((s, i) => (
             <Card key={i} variant="solid" style={styles.statCard}>
-              <MaterialIcons
-                name={s.icon as any}
-                size={18}
-                color={colors.caramelAccent}
-              />
-              <Text style={styles.statValue}>{s.value}</Text>
+              <MaterialIcons name={s.icon as any} size={18} color={s.color} />
+              <Text style={[styles.statValue, { color: s.color }]}>
+                {s.value}
+              </Text>
               <Text style={styles.statLabel}>{s.label}</Text>
             </Card>
           ))}
@@ -76,30 +89,70 @@ export default function ProgressScreen() {
 
         {/* Total hold time */}
         <Card variant="solid">
-          <Text style={styles.sectionLabel}>Total Hold Time</Text>
+          <Text style={styles.sectionLabel}>Estimated Total Hold Time</Text>
           <View style={styles.totalTimeRow}>
             <Text style={styles.totalTimeValue}>
-              {formatTime(STATS.totalHoldTime)}
+              {formatTime(estimatedTotalHold)}
             </Text>
             <View style={styles.badge}>
               <Text style={styles.badgeText}>All Time</Text>
             </View>
           </View>
+          <Text style={styles.totalTimeNote}>
+            Based on {userState.streak} sessions ×{" "}
+            {currentBlock?.workout.slow_reps ?? 10} reps ×{" "}
+            {currentBlock?.workout.slow_hold_seconds ?? 5}s hold. Precise
+            session logs unlock after account setup.
+          </Text>
         </Card>
 
-        {/* Bar chart */}
+        {/* Program progress */}
         <Card variant="solid">
-          <View style={styles.chartHeader}>
+          <View style={styles.rowBetween}>
+            <View>
+              <Text style={styles.sectionLabel}>Program Progress</Text>
+              <Text style={styles.chartTitle}>
+                {program?.title ?? "Tala Stamina Protocol"}
+              </Text>
+            </View>
+            <Text style={styles.progressPercent}>
+              {Math.round(programProgress * 100)}%
+            </Text>
+          </View>
+
+          {/* Progress bar */}
+          <View style={styles.progressTrack}>
+            <View
+              style={[
+                styles.progressFill,
+                { width: `${Math.round(programProgress * 100)}%` },
+              ]}
+            />
+          </View>
+
+          <View style={styles.rowBetween}>
+            <Text style={styles.progressNote}>
+              Week {userState.currentWeek} of {program?.duration_weeks ?? 12}
+            </Text>
+            <Text style={styles.progressNote}>
+              {currentBlock?.title ?? "—"}
+            </Text>
+          </View>
+        </Card>
+
+        {/* Weekly bar chart */}
+        <Card variant="solid">
+          <View style={[styles.rowBetween, { marginBottom: 4 }]}>
             <View>
               <Text style={styles.sectionLabel}>Stamina Benchmark</Text>
-              <Text style={styles.chartTitle}>Weekly Hold Threshold Trend</Text>
+              <Text style={styles.chartTitle}>Weekly Activity</Text>
             </View>
-            <Text style={styles.maxLabel}>Max Limit</Text>
+            <Text style={styles.maxLabel}>This Week</Text>
           </View>
           <View style={styles.barChart}>
-            {BAR_HEIGHTS.map((h, i) => {
-              const isToday = i === TODAY_INDEX;
-              const isFuture = i > TODAY_INDEX;
+            {barHeights.map((h, i) => {
+              const isToday = i === todayIndex;
+              const isFuture = i > todayIndex;
               return (
                 <View
                   key={i}
@@ -108,7 +161,7 @@ export default function ProgressScreen() {
                   <View
                     style={[
                       styles.bar,
-                      { height: (h / BAR_MAX) * 80 },
+                      { height: h },
                       isToday ? styles.barToday : styles.barPast,
                     ]}
                   />
@@ -123,34 +176,55 @@ export default function ProgressScreen() {
           </View>
         </Card>
 
-        {/* Recent sessions */}
-        <View>
-          <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionLabel}>Recent Sessions</Text>
-            <Text style={styles.seeAllLabel}>Last 5</Text>
+        {/* Current week block info */}
+        {currentBlock && (
+          <Card variant="solid">
+            <Text style={styles.sectionLabel}>Current Week Focus</Text>
+            <Text style={styles.blockTitle}>{currentBlock.title}</Text>
+            <Text style={styles.blockFocus}>{currentBlock.focus_area}</Text>
+            <View style={styles.blockParams}>
+              {[
+                {
+                  label: "Slow Reps",
+                  value: `${currentBlock.workout.slow_reps}`,
+                },
+                {
+                  label: "Hold",
+                  value: `${currentBlock.workout.slow_hold_seconds}s`,
+                },
+                {
+                  label: "Rest",
+                  value: `${currentBlock.workout.slow_rest_seconds}s`,
+                },
+                {
+                  label: "Sets/Day",
+                  value: `${currentBlock.workout.sets_per_day}`,
+                },
+              ].map((p, i) => (
+                <View key={i} style={styles.paramCell}>
+                  <Text style={styles.paramValue}>{p.value}</Text>
+                  <Text style={styles.paramLabel}>{p.label}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.coachNote}>{currentBlock.coach_note}</Text>
+          </Card>
+        )}
+
+        {/* Source attribution */}
+        <Card variant="sunken">
+          <View style={styles.sourceRow}>
+            <MaterialIcons
+              name="verified"
+              size={14}
+              color={colors.caramelAccent}
+            />
+            <Text style={styles.sourceText}>
+              Protocol sourced from BAUS (Jan 2025) and Prostate Cancer UK
+              (April 2025) clinical guidelines.
+            </Text>
           </View>
-          {RECENT_SESSIONS.map((s, i) => (
-            <Card key={i} variant="solid" style={styles.sessionRow}>
-              <View style={styles.sessionLeft}>
-                <View style={styles.sessionIcon}>
-                  <MaterialIcons
-                    name="fitness-center"
-                    size={16}
-                    color={colors.caramelAccent}
-                  />
-                </View>
-                <View>
-                  <Text style={styles.sessionDay}>{s.day}</Text>
-                  <Text style={styles.sessionDate}>{s.date}</Text>
-                </View>
-              </View>
-              <View style={styles.sessionRight}>
-                <Text style={styles.sessionReps}>{s.reps} reps</Text>
-                <Text style={styles.sessionHold}>{s.holdTime}s hold</Text>
-              </View>
-            </Card>
-          ))}
-        </View>
+        </Card>
       </ScrollView>
     </SafeAreaView>
   );
@@ -195,17 +269,31 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     textTransform: "uppercase",
     color: colors.sandMuted,
+    marginBottom: 4,
   },
+  rowBetween: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+
   totalTimeRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginTop: 6,
+    marginTop: 4,
   },
   totalTimeValue: {
     fontFamily: fonts.serif.bold,
     fontSize: 32,
     color: colors.espresso,
+  },
+  totalTimeNote: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 10,
+    color: colors.sandMuted,
+    lineHeight: 15,
+    marginTop: 8,
   },
   badge: {
     backgroundColor: `${colors.caramelAccent}1A`,
@@ -219,12 +307,6 @@ const styles = StyleSheet.create({
     color: colors.caramelAccent,
   },
 
-  chartHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: 4,
-  },
   chartTitle: {
     fontFamily: fonts.sans.bold,
     fontSize: 12,
@@ -236,6 +318,30 @@ const styles = StyleSheet.create({
     fontSize: 9,
     color: colors.caramelAccent,
   },
+
+  progressPercent: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 28,
+    color: colors.caramelAccent,
+  },
+  progressTrack: {
+    height: 6,
+    backgroundColor: `${colors.espresso}1A`,
+    borderRadius: 3,
+    marginVertical: 10,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    backgroundColor: colors.espresso,
+    borderRadius: 3,
+  },
+  progressNote: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 10,
+    color: colors.sandMuted,
+  },
+
   barChart: {
     flexDirection: "row",
     alignItems: "flex-end",
@@ -254,51 +360,54 @@ const styles = StyleSheet.create({
   },
   barLabelToday: { color: colors.espresso, fontFamily: fonts.sans.extraBold },
 
-  sectionHeaderRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  seeAllLabel: {
-    fontFamily: fonts.sans.medium,
-    fontSize: 11,
-    color: colors.sandMuted,
-  },
-  sessionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  sessionLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
-  sessionIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: `${colors.caramelAccent}0D`,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sessionDay: {
-    fontFamily: fonts.sans.bold,
-    fontSize: 13,
+  blockTitle: {
+    fontFamily: fonts.serif.semiBold,
+    fontSize: 18,
     color: colors.espresso,
+    marginBottom: 2,
   },
-  sessionDate: {
-    fontFamily: fonts.sans.regular,
-    fontSize: 11,
-    color: colors.sandMuted,
-  },
-  sessionRight: { alignItems: "flex-end" },
-  sessionReps: {
+  blockFocus: {
     fontFamily: fonts.sans.bold,
-    fontSize: 13,
-    color: colors.espresso,
-  },
-  sessionHold: {
-    fontFamily: fonts.sans.regular,
-    fontSize: 11,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: "uppercase",
     color: colors.caramelAccent,
+    marginBottom: 12,
+  },
+  blockParams: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  paramCell: {
+    flex: 1,
+    alignItems: "center",
+    backgroundColor: `${colors.espresso}0D`,
+    borderRadius: 10,
+    paddingVertical: 8,
+  },
+  paramValue: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 16,
+    color: colors.espresso,
+  },
+  paramLabel: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 8,
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+    color: colors.sandMuted,
+    marginTop: 2,
+  },
+  coachNote: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 11,
+    color: colors.sandMuted,
+    lineHeight: 17,
+  },
+
+  sourceRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  sourceText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 11,
+    color: colors.sandMuted,
+    lineHeight: 16,
+    flex: 1,
   },
 });
