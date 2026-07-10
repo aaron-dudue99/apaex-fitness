@@ -1,9 +1,10 @@
-import { SplashAnimation } from "@/components/splash-animation";
+import { Loader } from "@/components/ui/loader";
 import { ProgramProvider } from "@/context/ProgramContext";
 import { useFonts } from "expo-font";
 import { Slot, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "../context/AuthContext";
 import { fontAssets } from "../theme";
@@ -11,58 +12,70 @@ import { fontAssets } from "../theme";
 SplashScreen.preventAutoHideAsync();
 
 function RouteGuard() {
-  const { session, isLoading, hasSeenIntro, hasCompletedSetup } = useAuth();
-  const segments = useSegments();
+  const { session, isLoading, hasResolvedIntro, hasSeenIntro, hasCompletedSetup, isFetchingSetup } =
+    useAuth();
   const router = useRouter();
+  const segments = useSegments();
+
+  const isAuthReady = !isLoading && hasResolvedIntro && !isFetchingSetup;
+
+  const currentGroup = segments[0];
+  const currentScreen = segments[1];
+
+  let nextTarget: string | null = null;
+
+  if (isAuthReady) {
+    if (!hasSeenIntro) {
+      if (currentScreen !== "onboarding") {
+        nextTarget = "/(auth)/onboarding";
+      }
+    } else if (!session) {
+      if (currentGroup !== "(auth)" || currentScreen === "setup" || currentScreen === "onboarding") {
+        nextTarget = "/(auth)/login";
+      }
+    } else if (!hasCompletedSetup) {
+      if (currentScreen !== "setup") {
+        nextTarget = "/(auth)/setup";
+      }
+    } else {
+      if (currentGroup !== "(tabs)") {
+        nextTarget = "/(tabs)";
+      }
+    }
+  }
 
   useEffect(() => {
-    if (isLoading) return;
-
-    const inAuthGroup = segments[0] === "(auth)";
-    const currentRoute = segments[1] as string | undefined;
-
-    // Haven't seen intro → onboarding
-    if (!hasSeenIntro) {
-      if (currentRoute !== "onboarding") {
-        router.replace("/(auth)/onboarding");
-      }
-      return;
+    if (isAuthReady && nextTarget) {
+      // Delay slightly to allow React state to settle before router action
+      setTimeout(() => {
+        router.replace(nextTarget as never);
+      }, 0);
     }
+  }, [isAuthReady, nextTarget, router]);
 
-    // Seen intro, not logged in → login
-    if (!session) {
-      if (currentRoute !== "login" && currentRoute !== "register") {
-        router.replace("/(auth)/login");
-      }
-      return;
+  // Hide the native splash screen only when we are fully ready and on the right route
+  useEffect(() => {
+    if (isAuthReady && nextTarget === null) {
+      SplashScreen.hideAsync();
     }
+  }, [isAuthReady, nextTarget]);
 
-    // Logged in, setup not done → setup
-    if (!hasCompletedSetup) {
-      if (currentRoute !== "setup") {
-        router.replace("/(auth)/setup");
-      }
-      return;
-    }
+  const showLoader = !isAuthReady || nextTarget !== null;
 
-    // Logged in, setup done, still in auth → tabs
-    if (inAuthGroup) {
-      router.replace("/(tabs)");
-    }
-  }, [session, isLoading, hasSeenIntro, hasCompletedSetup, segments]);
-
-  return <Slot />;
+  return (
+    <View style={{ flex: 1 }}>
+      <Slot />
+      {showLoader && (
+        <View style={[StyleSheet.absoluteFill, styles.loadingScreen, { zIndex: 9999 }]}>
+          <Loader label="Preparing your experience..." />
+        </View>
+      )}
+    </View>
+  );
 }
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
-  const [splashDone, setSplashDone] = useState(false);
-
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, fontError]);
 
   if (!fontsLoaded && !fontError) return null;
 
@@ -71,11 +84,17 @@ export default function RootLayout() {
       <AuthProvider>
         <ProgramProvider>
           <RouteGuard />
-          {!splashDone && (
-            <SplashAnimation onComplete={() => setSplashDone(true)} />
-          )}
         </ProgramProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  loadingScreen: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FAF8F5",
+  },
+});

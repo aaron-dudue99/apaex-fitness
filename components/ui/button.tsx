@@ -1,5 +1,4 @@
 import {
-  ActivityIndicator,
   Pressable,
   StyleProp,
   StyleSheet,
@@ -7,6 +6,7 @@ import {
   ViewStyle,
 } from "react-native";
 import { colors, fonts } from "../../theme";
+import { Loader } from "./loader";
 
 type ButtonVariant = "primary" | "secondary" | "ghost";
 
@@ -42,8 +42,10 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator
+        <Loader
           color={variant === "primary" ? colors.white : colors.espresso}
+          size={18}
+          style={{ gap: 0 }}
         />
       ) : (
         <Text style={[styles.label, labelVariantStyles[variant]]}>{label}</Text>

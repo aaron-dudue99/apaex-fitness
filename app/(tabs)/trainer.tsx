@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Loader } from "@/components/ui/loader";
 import { Modal } from "@/components/ui/modal";
 import { RingTimer } from "@/components/ui/ring-timer";
 import { SupplementarySchedule } from "@/components/ui/supplemtary-schedule";
@@ -8,14 +9,7 @@ import { colors, fonts } from "@/theme";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { getTodaySchedule } from "../../lib/schedule";
 
@@ -53,7 +47,7 @@ export default function TrainerScreen() {
     if (phase === "idle") {
       setSecondsLeft(SQUEEZE_TIME);
     }
-  }, [SQUEEZE_TIME]);
+  }, [phase, SQUEEZE_TIME]);
 
   const phaseTotal = phase === "rest" ? REST_TIME : SQUEEZE_TIME;
   const progress =
@@ -83,7 +77,15 @@ export default function TrainerScreen() {
       }
     }, 1000);
     return () => clearTimeout(id);
-  }, [isRunning, secondsLeft, phase, currentRep]);
+  }, [
+    isRunning,
+    secondsLeft,
+    phase,
+    currentRep,
+    REST_TIME,
+    SQUEEZE_TIME,
+    TOTAL_REPS,
+  ]);
 
   const handleStartPause = () => {
     if (phase === "idle") {
@@ -143,8 +145,7 @@ export default function TrainerScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <View style={styles.loadingWrap}>
-          <ActivityIndicator color={colors.caramelAccent} />
-          <Text style={styles.loadingText}>Loading your workout...</Text>
+          <Loader label="Loading your workout..." />
         </View>
       </SafeAreaView>
     );

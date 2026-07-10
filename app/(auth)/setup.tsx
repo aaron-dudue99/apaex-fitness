@@ -280,7 +280,7 @@ export default function SetupScreen() {
                     <Text style={styles.notifTitle}>Quiet Daily Reminder</Text>
                     <Text style={styles.notifSub}>
                       {notificationsOn
-                        ? '"Rhythm established. 5 minutes carved out." — 9:00 AM'
+                        ? '"Rhythm established. 5 minutes carved out." — 6:00 AM'
                         : "Tap to enable a silent daily nudge"}
                     </Text>
                   </View>

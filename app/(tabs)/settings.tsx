@@ -1,11 +1,11 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
 import { colors, fonts } from "@/theme";
 import { MaterialIcons } from "@expo/vector-icons";
 import Slider from "@react-native-community/slider";
 import { useEffect, useRef, useState } from "react";
 import {
-  Alert,
   Animated,
   Pressable,
   ScrollView,
@@ -17,7 +17,10 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { useProgram } from "../../context/ProgramContext";
-import { cancelDailyReminder, scheduleDailyReminder } from '../../lib/notifications';
+import {
+  cancelDailyReminder,
+  scheduleDailyReminder,
+} from "../../lib/notifications";
 
 // ── Toggle ────────────────────────────────────────────────────────
 function Toggle({
@@ -35,7 +38,7 @@ function Toggle({
       duration: 180,
       useNativeDriver: true,
     }).start();
-  }, [value]);
+  }, [anim, value]);
 
   const translateX = anim.interpolate({
     inputRange: [0, 1],
@@ -143,51 +146,66 @@ export default function SettingsScreen() {
   const [customDailyReps, setCustomDailyReps] = useState(
     userState.customDailyReps,
   );
+  const [dialog, setDialog] = useState<{
+    title: string;
+    message: string;
+    actions?: {
+      label: string;
+      onPress?: () => void;
+      variant?: "destructive" | "primary";
+    }[];
+  } | null>(null);
 
   const handleSave = async () => {
-  await updateUserState({
-    displayName,
-    currentWeek,
-    notificationsOn,
-    customPlanEnabled,
-    customSqueezeTime,
-    customRestTime,
-    customDailyReps,
-  });
+    await updateUserState({
+      displayName,
+      currentWeek,
+      notificationsOn,
+      customPlanEnabled,
+      customSqueezeTime,
+      customRestTime,
+      customDailyReps,
+    });
 
-  // Schedule or cancel based on toggle
-  if (notificationsOn) {
-    const granted = await scheduleDailyReminder(6);
-    if (!granted) {
-      Alert.alert(
-        'Permission Required',
-        'Please enable notifications in your device settings to receive daily reminders.'
-      );
-      return;
+    // Schedule or cancel based on toggle
+    if (notificationsOn) {
+      const granted = await scheduleDailyReminder(6);
+      if (!granted) {
+        setDialog({
+          title: "Permission Required",
+          message:
+            "Please enable notifications in your device settings to receive daily reminders.",
+        });
+        return;
+      }
+    } else {
+      await cancelDailyReminder();
     }
-  } else {
-    await cancelDailyReminder();
-  }
 
-  Alert.alert('Saved', 'Your settings have been updated.');
-};
+    setDialog({
+      title: "Saved",
+      message: "Your settings have been updated.",
+    });
+  };
 
   const handleResetProgress = () => {
-    Alert.alert(
-      "Reset Progress",
-      "This will reset your streak, completed reps, and return you to Week 1. Your settings will be kept. This cannot be undone.",
-      [
-        { text: "Cancel", style: "cancel" },
+    setDialog({
+      title: "Reset Progress",
+      message:
+        "This will reset your streak, completed reps, and return you to Week 1. Your settings will be kept. This cannot be undone.",
+      actions: [
+        { label: "Cancel" },
         {
-          text: "Reset",
-          style: "destructive",
+          label: "Reset",
+          variant: "destructive",
           onPress: async () => {
             await resetProgress();
             setCurrentWeek(1);
+            setDialog(null);
           },
         },
       ],
-    );
+    });
   };
 
   const handleResetCustom = () => {
@@ -435,7 +453,7 @@ export default function SettingsScreen() {
             <View>
               <Text style={styles.notifTitle}>Quiet Daily Reminders</Text>
               <Text style={styles.notifSub}>
-                Discrete push-nudge at 9:00 AM
+                Discrete push-nudge at 6:00 AM
               </Text>
             </View>
           </View>
@@ -476,6 +494,55 @@ export default function SettingsScreen() {
 
         <View style={{ height: 8 }} />
       </ScrollView>
+
+      <Modal visible={Boolean(dialog)} onClose={() => setDialog(null)}>
+        <View style={styles.dialogWrap}>
+          <View style={styles.dialogIconWrap}>
+            <MaterialIcons name="tune" size={22} color={colors.caramelAccent} />
+          </View>
+          <Text style={styles.dialogTitle}>{dialog?.title ?? "Notice"}</Text>
+          <Text style={styles.dialogMessage}>{dialog?.message ?? ""}</Text>
+          {(dialog?.actions?.length ?? 0) > 0 ? (
+            <View style={styles.dialogActions}>
+              {dialog?.actions?.map((action) => (
+                <Pressable
+                  key={action.label}
+                  onPress={() => {
+                    action.onPress?.();
+                    setDialog(null);
+                  }}
+                  style={[
+                    styles.dialogAction,
+                    action.variant === "destructive" &&
+                      styles.dialogActionDestructive,
+                    action.variant === "primary" &&
+                      styles.dialogActionPrimary,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.dialogActionText,
+                      action.variant === "destructive" &&
+                        styles.dialogActionTextDestructive,
+                      action.variant === "primary" &&
+                        styles.dialogActionTextPrimary,
+                    ]}
+                  >
+                    {action.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : (
+            <Pressable
+              style={[styles.dialogAction, styles.dialogActionPrimary]}
+              onPress={() => setDialog(null)}
+            >
+              <Text style={[styles.dialogActionText, styles.dialogActionTextPrimary]}>OK</Text>
+            </Pressable>
+          )}
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -759,5 +826,62 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sans.bold,
     fontSize: 11,
     color: colors.espresso,
+  },
+  dialogWrap: {
+    gap: 10,
+  },
+  dialogIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: `${colors.caramelAccent}1A`,
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "center",
+  },
+  dialogTitle: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 18,
+    color: colors.espresso,
+    textAlign: "center",
+  },
+  dialogMessage: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 13,
+    color: colors.sandMuted,
+    lineHeight: 20,
+    textAlign: "center",
+  },
+  dialogActions: {
+    flexDirection: "row",
+    gap: 10,
+    justifyContent: "center",
+    marginTop: 4,
+  },
+  dialogAction: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: `${colors.espresso}0D`,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dialogActionDestructive: {
+    backgroundColor: `${colors.espresso}12`,
+  },
+  dialogActionPrimary: {
+    backgroundColor: colors.espresso,
+  },
+  dialogActionText: {
+    fontFamily: fonts.sans.semiBold,
+    fontSize: 13,
+    color: colors.espresso,
+    textAlign: "center",
+  },
+  dialogActionTextDestructive: {
+    color: "#C0392B",
+  },
+  dialogActionTextPrimary: {
+    color: colors.white,
   },
 });

@@ -15,8 +15,10 @@ type AuthContextValue = {
   session: Session | null;
   user: User | null;
   isLoading: boolean;
+  hasResolvedIntro: boolean;
   hasSeenIntro: boolean;
   hasCompletedSetup: boolean;
+  isFetchingSetup: boolean;
   signUp: (
     email: string,
     password: string,
@@ -45,8 +47,10 @@ async function fetchHasCompletedSetup(userId: string): Promise<boolean> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasResolvedIntro, setHasResolvedIntro] = useState(false);
   const [hasSeenIntro, setHasSeenIntro] = useState(false);
   const [hasCompletedSetup, setHasCompletedSetup] = useState(false);
+  const [isFetchingSetup, setIsFetchingSetup] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -54,7 +58,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const init = async () => {
       // Load intro flag from local storage
       const seen = await AsyncStorage.getItem(INTRO_SEEN_KEY);
-      if (mounted) setHasSeenIntro(seen === "true");
+      if (mounted) {
+        setHasSeenIntro(seen === "true");
+        setHasResolvedIntro(true);
+      }
 
       // Get current session
       const {
@@ -65,8 +72,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(session);
 
       if (session?.user) {
+        setIsFetchingSetup(true);
         const done = await fetchHasCompletedSetup(session.user.id);
-        if (mounted) setHasCompletedSetup(done);
+        if (mounted) {
+          setHasCompletedSetup(done);
+          setIsFetchingSetup(false);
+        }
       }
 
       if (mounted) setIsLoading(false);
@@ -77,11 +88,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
+      const prevUser = session?.user?.id;
       if (!mounted) return;
       setSession(session);
+      
       if (session?.user) {
+        setIsFetchingSetup(true);
         const done = await fetchHasCompletedSetup(session.user.id);
-        if (mounted) setHasCompletedSetup(done);
+        if (mounted) {
+          setHasCompletedSetup(done);
+          setIsFetchingSetup(false);
+        }
       } else {
         setHasCompletedSetup(false);
       }
@@ -98,12 +115,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     password: string,
     displayName: string,
   ): Promise<string | null> => {
-    const { error } = await supabase.auth.signUp({
+    setIsFetchingSetup(true);
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: { data: { display_name: displayName } },
     });
-    if (error) return error.message;
+    if (error) {
+      setIsFetchingSetup(false);
+      return error.message;
+    }
+    if (data.session?.user) {
+      setSession(data.session);
+      const done = await fetchHasCompletedSetup(data.session.user.id);
+      setHasCompletedSetup(done);
+    }
+    setIsFetchingSetup(false);
     return null;
   };
 
@@ -111,11 +138,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     email: string,
     password: string,
   ): Promise<string | null> => {
-    const { error } = await supabase.auth.signInWithPassword({
+    setIsFetchingSetup(true);
+    const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
-    if (error) return error.message;
+    if (error) {
+      setIsFetchingSetup(false);
+      return error.message;
+    }
+    if (data.session?.user) {
+      setSession(data.session);
+      const done = await fetchHasCompletedSetup(data.session.user.id);
+      setHasCompletedSetup(done);
+    }
+    setIsFetchingSetup(false);
     return null;
   };
 
@@ -148,8 +185,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         user: session?.user ?? null,
         isLoading,
+        hasResolvedIntro,
         hasSeenIntro,
         hasCompletedSetup,
+        isFetchingSetup,
         signUp,
         signIn,
         signOut,

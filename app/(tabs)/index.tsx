@@ -1,16 +1,10 @@
 import { Card } from "@/components/ui/card";
+import { Loader } from "@/components/ui/loader";
 import { RingTimer } from "@/components/ui/ring-timer";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useProgram } from "../../context/ProgramContext";
 import { colors, fonts } from "../../theme";
@@ -38,13 +32,7 @@ export default function HomeScreen() {
   const router = useRouter();
   // const { currentBlock, , isLoading } = useProgram();
 
-  const {
-    currentBlock,
-    isLoading,
-    logCompletedSession,
-    activeWorkout,
-    userState,
-  } = useProgram();
+  const { currentBlock, isLoading, activeWorkout, userState } = useProgram();
   const workout = activeWorkout;
   const [checked, setChecked] = useState<Record<number, boolean>>({});
 
@@ -59,8 +47,7 @@ export default function HomeScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <View style={styles.loadingWrap}>
-          <ActivityIndicator color={colors.caramelAccent} />
-          <Text style={styles.loadingText}>Loading your program...</Text>
+          <Loader label="Loading your program..." />
         </View>
       </SafeAreaView>
     );

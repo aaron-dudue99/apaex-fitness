@@ -1,21 +1,21 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Card } from "@/components/ui/card";
+import { Loader } from "@/components/ui/loader";
+import { MaterialIcons } from "@expo/vector-icons";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import {
-  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { MaterialIcons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
-import { Card } from '@/components/ui/card';
-import { colors, fonts } from '../../theme';
-import { useProgram } from '../../context/ProgramContext';
-import { fetchRecentLogs, fetchLogStats, WorkoutLog } from '../../lib/logs';
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useProgram } from "../../context/ProgramContext";
+import { fetchLogStats, fetchRecentLogs, WorkoutLog } from "../../lib/logs";
+import { colors, fonts } from "../../theme";
 
-const WEEK_DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const WEEK_DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
 function getDayOfWeek(): number {
   const day = new Date().getDay();
@@ -23,7 +23,7 @@ function getDayOfWeek(): number {
 }
 
 function formatTime(s: number): string {
-  if (s === 0) return '0s';
+  if (s === 0) return "0s";
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const sec = s % 60;
@@ -35,8 +35,8 @@ function formatTime(s: number): string {
 function formatDate(iso: string): { day: string; date: string } {
   const d = new Date(iso);
   return {
-    day: d.toLocaleDateString('en-US', { weekday: 'long' }),
-    date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    day: d.toLocaleDateString("en-US", { weekday: "long" }),
+    date: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
   };
 }
 
@@ -52,19 +52,17 @@ function buildWeekBars(logs: WorkoutLog[]): {
     const diff = i - todayIndex;
     const date = new Date(today);
     date.setDate(date.getDate() + diff);
-    const dateStr = date.toISOString().split('T')[0];
+    const dateStr = date.toISOString().split("T")[0];
 
-    const dayLogs = logs.filter(log =>
-      log.completed_at.startsWith(dateStr)
-    );
+    const dayLogs = logs.filter((log) => log.completed_at.startsWith(dateStr));
     return dayLogs.reduce((sum, l) => sum + (l.total_hold_seconds ?? 0), 0);
   });
 
   const max = Math.max(...dayTotals, 1);
-  const hasData = dayTotals.some(v => v > 0);
+  const hasData = dayTotals.some((v) => v > 0);
 
   return {
-    heights: dayTotals.map(v => Math.max((v / max) * 72, v > 0 ? 8 : 0)),
+    heights: dayTotals.map((v) => Math.max((v / max) * 72, v > 0 ? 8 : 0)),
     hasData,
   };
 }
@@ -94,7 +92,7 @@ export default function ProgressScreen() {
     useCallback(() => {
       setIsLoadingLogs(true);
       loadLogs();
-    }, [loadLogs])
+    }, [loadLogs]),
   );
 
   const handleRefresh = async () => {
@@ -109,7 +107,7 @@ export default function ProgressScreen() {
   const recentSessions = logs.slice(0, 8);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -121,7 +119,6 @@ export default function ProgressScreen() {
           />
         }
       >
-
         {/* Header */}
         <View>
           <Text style={styles.headerSub}>Your Journey</Text>
@@ -132,27 +129,29 @@ export default function ProgressScreen() {
         <View style={styles.statsRow}>
           {[
             {
-              icon: 'local-fire-department',
+              icon: "local-fire-department",
               value: userState.streak,
-              label: 'Day Streak',
+              label: "Day Streak",
               color: colors.caramelAccent,
             },
             {
-              icon: 'self-improvement',
+              icon: "self-improvement",
               value: stats.totalSessions,
-              label: 'Sessions',
+              label: "Sessions",
               color: colors.espresso,
             },
             {
-              icon: 'fitness-center',
+              icon: "fitness-center",
               value: `W${userState.currentWeek}`,
-              label: 'Current Week',
+              label: "Current Week",
               color: colors.caramelAccent,
             },
           ].map((s, i) => (
             <Card key={i} variant="solid" style={styles.statCard}>
               <MaterialIcons name={s.icon as any} size={18} color={s.color} />
-              <Text style={[styles.statValue, { color: s.color }]}>{s.value}</Text>
+              <Text style={[styles.statValue, { color: s.color }]}>
+                {s.value}
+              </Text>
               <Text style={styles.statLabel}>{s.label}</Text>
             </Card>
           ))}
@@ -162,7 +161,9 @@ export default function ProgressScreen() {
         <Card variant="solid">
           <Text style={styles.sectionLabel}>Total Hold Time</Text>
           {isLoadingLogs ? (
-            <ActivityIndicator color={colors.caramelAccent} style={{ marginTop: 8 }} />
+            <View style={{ marginTop: 8 }}>
+              <Loader size={20} />
+            </View>
           ) : (
             <View style={styles.totalTimeRow}>
               <Text style={styles.totalTimeValue}>
@@ -181,7 +182,7 @@ export default function ProgressScreen() {
             <View>
               <Text style={styles.sectionLabel}>Protocol Progress</Text>
               <Text style={styles.chartTitle}>
-                {program?.title ?? 'Tala Stamina Protocol'}
+                {program?.title ?? "Tala Stamina Protocol"}
               </Text>
             </View>
             <Text style={styles.progressPercent}>
@@ -201,7 +202,7 @@ export default function ProgressScreen() {
               Week {userState.currentWeek} of {program?.duration_weeks ?? 12}
             </Text>
             <Text style={styles.progressNote}>
-              {currentBlock?.title ?? '—'}
+              {currentBlock?.title ?? "—"}
             </Text>
           </View>
         </Card>
@@ -217,7 +218,9 @@ export default function ProgressScreen() {
           </View>
 
           {isLoadingLogs ? (
-            <ActivityIndicator color={colors.caramelAccent} style={{ marginVertical: 24 }} />
+            <View style={{ marginVertical: 24 }}>
+              <Loader size={20} />
+            </View>
           ) : (
             <>
               <View style={styles.barChart}>
@@ -225,7 +228,10 @@ export default function ProgressScreen() {
                   const isToday = i === todayIndex;
                   const isFuture = i > todayIndex;
                   return (
-                    <View key={i} style={[styles.barCol, isFuture && { opacity: 0.35 }]}>
+                    <View
+                      key={i}
+                      style={[styles.barCol, isFuture && { opacity: 0.35 }]}
+                    >
                       <View
                         style={[
                           styles.bar,
@@ -233,11 +239,16 @@ export default function ProgressScreen() {
                           isToday && h > 0
                             ? styles.barToday
                             : h > 0
-                            ? styles.barDone
-                            : styles.barEmpty,
+                              ? styles.barDone
+                              : styles.barEmpty,
                         ]}
                       />
-                      <Text style={[styles.barLabel, isToday && styles.barLabelToday]}>
+                      <Text
+                        style={[
+                          styles.barLabel,
+                          isToday && styles.barLabelToday,
+                        ]}
+                      >
                         {WEEK_DAYS[i]}
                       </Text>
                     </View>
@@ -261,10 +272,19 @@ export default function ProgressScreen() {
             <Text style={styles.blockFocus}>{currentBlock.focus_area}</Text>
             <View style={styles.blockParams}>
               {[
-                { label: 'Hold', value: `${currentBlock.workout.slow_hold_seconds}s` },
-                { label: 'Rest', value: `${currentBlock.workout.slow_rest_seconds}s` },
-                { label: 'Reps', value: `${currentBlock.workout.slow_reps}` },
-                { label: 'Sets', value: `${currentBlock.workout.sets_per_day}/day` },
+                {
+                  label: "Hold",
+                  value: `${currentBlock.workout.slow_hold_seconds}s`,
+                },
+                {
+                  label: "Rest",
+                  value: `${currentBlock.workout.slow_rest_seconds}s`,
+                },
+                { label: "Reps", value: `${currentBlock.workout.slow_reps}` },
+                {
+                  label: "Sets",
+                  value: `${currentBlock.workout.sets_per_day}/day`,
+                },
               ].map((p, i) => (
                 <View key={i} style={styles.paramCell}>
                   <Text style={styles.paramValue}>{p.value}</Text>
@@ -280,16 +300,19 @@ export default function ProgressScreen() {
           <View style={[styles.rowBetween, { marginBottom: 10 }]}>
             <Text style={styles.sectionLabel}>Recent Sessions</Text>
             {stats.totalSessions > 0 && (
-              <Text style={styles.seeAllLabel}>{stats.totalSessions} total</Text>
+              <Text style={styles.seeAllLabel}>
+                {stats.totalSessions} total
+              </Text>
             )}
           </View>
 
           {isLoadingLogs ? (
-            <ActivityIndicator color={colors.caramelAccent} />
+            <Loader size={20} />
           ) : recentSessions.length === 0 ? (
             <Card variant="sunken">
               <Text style={styles.emptyNote}>
-                No sessions logged yet. Complete your first workout to see history here.
+                No sessions logged yet. Complete your first workout to see
+                history here.
               </Text>
             </Card>
           ) : (
@@ -327,13 +350,17 @@ export default function ProgressScreen() {
         {/* Attribution */}
         <Card variant="sunken">
           <View style={styles.sourceRow}>
-            <MaterialIcons name="verified" size={14} color={colors.caramelAccent} />
+            <MaterialIcons
+              name="verified"
+              size={14}
+              color={colors.caramelAccent}
+            />
             <Text style={styles.sourceText}>
-              Protocol sourced from BAUS (Jan 2025) and Prostate Cancer UK (April 2025) clinical guidelines.
+              Protocol sourced from BAUS (Jan 2025) and Prostate Cancer UK
+              (April 2025) clinical guidelines.
             </Text>
           </View>
         </Card>
-
       </ScrollView>
     </SafeAreaView>
   );
@@ -343,57 +370,218 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.alabasterPaper },
   content: { padding: 20, paddingBottom: 32, gap: 16 },
 
-  headerSub: { fontFamily: fonts.sans.semiBold, fontSize: 10, letterSpacing: 1.5, textTransform: 'uppercase', color: colors.sandMuted },
-  headerTitle: { fontFamily: fonts.serif.bold, fontSize: 28, color: colors.espresso },
+  headerSub: {
+    fontFamily: fonts.sans.semiBold,
+    fontSize: 10,
+    letterSpacing: 1.5,
+    textTransform: "uppercase",
+    color: colors.sandMuted,
+  },
+  headerTitle: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 28,
+    color: colors.espresso,
+  },
 
-  statsRow: { flexDirection: 'row', gap: 10 },
-  statCard: { flex: 1, alignItems: 'center', gap: 4 },
-  statValue: { fontFamily: fonts.serif.bold, fontSize: 20, color: colors.espresso },
-  statLabel: { fontFamily: fonts.sans.semiBold, fontSize: 9, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.sandMuted, textAlign: 'center' },
+  statsRow: { flexDirection: "row", gap: 10 },
+  statCard: { flex: 1, alignItems: "center", gap: 4 },
+  statValue: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 20,
+    color: colors.espresso,
+  },
+  statLabel: {
+    fontFamily: fonts.sans.semiBold,
+    fontSize: 9,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: colors.sandMuted,
+    textAlign: "center",
+  },
 
-  sectionLabel: { fontFamily: fonts.sans.semiBold, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', color: colors.sandMuted, marginBottom: 4 },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sectionLabel: {
+    fontFamily: fonts.sans.semiBold,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: colors.sandMuted,
+    marginBottom: 4,
+  },
+  rowBetween: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
 
-  totalTimeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
-  totalTimeValue: { fontFamily: fonts.serif.bold, fontSize: 32, color: colors.espresso },
-  badge: { backgroundColor: `${colors.caramelAccent}1A`, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  badgeText: { fontFamily: fonts.sans.bold, fontSize: 10, color: colors.caramelAccent },
+  totalTimeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 4,
+  },
+  totalTimeValue: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 32,
+    color: colors.espresso,
+  },
+  badge: {
+    backgroundColor: `${colors.caramelAccent}1A`,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  badgeText: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
+    color: colors.caramelAccent,
+  },
 
-  chartTitle: { fontFamily: fonts.sans.bold, fontSize: 12, color: colors.espresso, marginTop: 2 },
-  maxLabel: { fontFamily: fonts.sans.bold, fontSize: 9, color: colors.caramelAccent },
+  chartTitle: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 12,
+    color: colors.espresso,
+    marginTop: 2,
+  },
+  maxLabel: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 9,
+    color: colors.caramelAccent,
+  },
 
-  progressPercent: { fontFamily: fonts.serif.bold, fontSize: 28, color: colors.caramelAccent },
-  progressTrack: { height: 6, backgroundColor: `${colors.espresso}1A`, borderRadius: 3, marginVertical: 10, overflow: 'hidden' },
-  progressFill: { height: '100%', backgroundColor: colors.espresso, borderRadius: 3 },
-  progressNote: { fontFamily: fonts.sans.regular, fontSize: 10, color: colors.sandMuted },
+  progressPercent: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 28,
+    color: colors.caramelAccent,
+  },
+  progressTrack: {
+    height: 6,
+    backgroundColor: `${colors.espresso}1A`,
+    borderRadius: 3,
+    marginVertical: 10,
+    overflow: "hidden",
+  },
+  progressFill: {
+    height: "100%",
+    backgroundColor: colors.espresso,
+    borderRadius: 3,
+  },
+  progressNote: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 10,
+    color: colors.sandMuted,
+  },
 
-  barChart: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 90, marginTop: 16 },
-  barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
+  barChart: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    height: 90,
+    marginTop: 16,
+  },
+  barCol: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 6 },
   bar: { width: 10, borderRadius: 3, minHeight: 4 },
   barEmpty: { backgroundColor: `${colors.espresso}0D` },
   barDone: { backgroundColor: `${colors.espresso}33` },
   barToday: { backgroundColor: colors.espresso },
-  barLabel: { fontFamily: fonts.sans.bold, fontSize: 8, color: colors.sandMuted },
+  barLabel: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 8,
+    color: colors.sandMuted,
+  },
   barLabelToday: { color: colors.espresso, fontFamily: fonts.sans.extraBold },
-  emptyNote: { fontFamily: fonts.sans.regular, fontSize: 11, color: colors.sandMuted, textAlign: 'center', paddingVertical: 8, lineHeight: 16 },
+  emptyNote: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 11,
+    color: colors.sandMuted,
+    textAlign: "center",
+    paddingVertical: 8,
+    lineHeight: 16,
+  },
 
-  blockTitle: { fontFamily: fonts.serif.semiBold, fontSize: 18, color: colors.espresso, marginBottom: 2 },
-  blockFocus: { fontFamily: fonts.sans.bold, fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', color: colors.caramelAccent, marginBottom: 12 },
-  blockParams: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  paramCell: { flex: 1, alignItems: 'center', backgroundColor: `${colors.espresso}0D`, borderRadius: 10, paddingVertical: 8 },
-  paramValue: { fontFamily: fonts.serif.bold, fontSize: 16, color: colors.espresso },
-  paramLabel: { fontFamily: fonts.sans.bold, fontSize: 8, textTransform: 'uppercase', letterSpacing: 0.8, color: colors.sandMuted, marginTop: 2 },
+  blockTitle: {
+    fontFamily: fonts.serif.semiBold,
+    fontSize: 18,
+    color: colors.espresso,
+    marginBottom: 2,
+  },
+  blockFocus: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 10,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: colors.caramelAccent,
+    marginBottom: 12,
+  },
+  blockParams: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  paramCell: {
+    flex: 1,
+    alignItems: "center",
+    backgroundColor: `${colors.espresso}0D`,
+    borderRadius: 10,
+    paddingVertical: 8,
+  },
+  paramValue: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 16,
+    color: colors.espresso,
+  },
+  paramLabel: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 8,
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+    color: colors.sandMuted,
+    marginTop: 2,
+  },
 
-  seeAllLabel: { fontFamily: fonts.sans.medium, fontSize: 11, color: colors.sandMuted },
-  sessionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  sessionLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  sessionIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: `${colors.caramelAccent}0D`, alignItems: 'center', justifyContent: 'center' },
-  sessionDay: { fontFamily: fonts.sans.bold, fontSize: 13, color: colors.espresso },
-  sessionDate: { fontFamily: fonts.sans.regular, fontSize: 11, color: colors.sandMuted },
-  sessionRight: { alignItems: 'flex-end' },
-  sessionReps: { fontFamily: fonts.sans.bold, fontSize: 13, color: colors.espresso },
-  sessionHold: { fontFamily: fonts.sans.regular, fontSize: 11, color: colors.caramelAccent },
+  seeAllLabel: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 11,
+    color: colors.sandMuted,
+  },
+  sessionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  sessionLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  sessionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: `${colors.caramelAccent}0D`,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sessionDay: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 13,
+    color: colors.espresso,
+  },
+  sessionDate: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 11,
+    color: colors.sandMuted,
+  },
+  sessionRight: { alignItems: "flex-end" },
+  sessionReps: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 13,
+    color: colors.espresso,
+  },
+  sessionHold: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 11,
+    color: colors.caramelAccent,
+  },
 
-  sourceRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  sourceText: { fontFamily: fonts.sans.regular, fontSize: 11, color: colors.sandMuted, lineHeight: 16, flex: 1 },
+  sourceRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  sourceText: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 11,
+    color: colors.sandMuted,
+    lineHeight: 16,
+    flex: 1,
+  },
 });
