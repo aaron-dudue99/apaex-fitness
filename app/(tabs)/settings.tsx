@@ -259,13 +259,15 @@ export default function SettingsScreen() {
                 BAUS & Prostate Cancer UK guidelines
               </Text>
             </View>
-            <View style={styles.verifiedBadge}>
+            <View style={[styles.verifiedBadge, customPlanEnabled && { backgroundColor: `${colors.espresso}1A` }]}>
               <MaterialIcons
-                name="verified"
+                name={customPlanEnabled ? "tune" : "verified"}
                 size={12}
-                color={colors.caramelAccent}
+                color={customPlanEnabled ? colors.espresso : colors.caramelAccent}
               />
-              <Text style={styles.verifiedText}>Clinical</Text>
+              <Text style={[styles.verifiedText, customPlanEnabled && { color: colors.espresso }]}>
+                {customPlanEnabled ? "Custom" : "Clinical"}
+              </Text>
             </View>
           </View>
 

@@ -3,6 +3,7 @@ import { ProgramProvider } from "@/context/ProgramContext";
 import { useFonts } from "expo-font";
 import { Slot, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -38,7 +39,7 @@ function RouteGuard() {
         nextTarget = "/(auth)/setup";
       }
     } else {
-      if (currentGroup !== "(tabs)") {
+      if (currentGroup !== "(tabs)" && currentGroup !== "article") {
         nextTarget = "/(tabs)";
       }
     }
@@ -81,6 +82,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <StatusBar style="dark" />
       <AuthProvider>
         <ProgramProvider>
           <RouteGuard />

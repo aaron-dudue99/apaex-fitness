@@ -1,6 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts } from "../../theme";
 
 function TabIcon({
@@ -29,6 +30,8 @@ function TabIcon({
 }
 
 export default function TabsLayout() {
+  const insets = useSafeAreaInsets();
+
   return (
     <Tabs
       screenOptions={{
@@ -48,6 +51,8 @@ export default function TabsLayout() {
           backgroundColor: colors.white,
           borderTopWidth: 1,
           borderTopColor: colors.oatmealMuted,
+          paddingBottom: Math.max(insets.bottom, 12),
+          height: 60 + Math.max(insets.bottom, 0),
         },
       }}
     >
@@ -79,6 +84,15 @@ export default function TabsLayout() {
           title: "Progress",
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="insights" color={color} focused={focused} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="wellness"
+        options={{
+          title: "Wellness",
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="menu-book" color={color} focused={focused} />
           ),
         }}
       />

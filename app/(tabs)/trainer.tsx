@@ -24,7 +24,7 @@ const FOCUS_CUES: Record<string, string> = {
 
 export default function TrainerScreen() {
   const router = useRouter();
-  const { currentBlock, isLoading, logCompletedSession, activeWorkout } =
+  const { currentBlock, isLoading, logCompletedSession, activeWorkout, userState } =
     useProgram();
 
   const workout = activeWorkout;
@@ -39,6 +39,13 @@ export default function TrainerScreen() {
   const [currentRep, setCurrentRep] = useState(1);
   const [totalHoldSeconds, setTotalHoldSeconds] = useState(0);
   const [celebrationVisible, setCelebrationVisible] = useState(false);
+
+  // Calculate the current set based on today's logged reps
+  const todayReps = userState.lastSessionDate === new Date().toISOString().split("T")[0] 
+    ? userState.completedRepsToday 
+    : 0;
+  const setsCompletedToday = Math.floor(todayReps / TOTAL_REPS);
+  const currentSet = setsCompletedToday + 1;
 
   // Track when the session started for duration calculation
   const sessionStartRef = useRef<number | null>(null);
@@ -178,8 +185,7 @@ export default function TrainerScreen() {
         <View style={styles.protocolRow}>
           <View style={styles.protocolPill}>
             <Text style={styles.protocolText}>
-              {SQUEEZE_TIME}s hold · {REST_TIME}s rest · {TOTAL_REPS} reps ·{" "}
-              {workout.sets_per_day} sets/day
+              Set {currentSet} of {workout.sets_per_day} · {SQUEEZE_TIME}s hold · {REST_TIME}s rest · {TOTAL_REPS} reps
             </Text>
           </View>
         </View>
@@ -271,10 +277,11 @@ export default function TrainerScreen() {
             <MaterialIcons name="eco" size={28} color={colors.caramelAccent} />
           </View>
           <Text style={styles.celebBadge}>Session Registered</Text>
-          <Text style={styles.celebTitle}>Integrity Restored</Text>
+          <Text style={styles.celebTitle}>Set {currentSet} Complete!</Text>
           <Text style={styles.celebBody}>
-            Beautifully executed. Week {currentBlock?.week_number} session
-            logged to your account.
+            {currentSet < workout.sets_per_day
+              ? `Beautifully executed. Rest up and come back later to complete Set ${currentSet + 1}.`
+              : `Amazing work! You've completed all ${workout.sets_per_day} sets for today. Week ${currentBlock?.week_number} progress logged.`}
           </Text>
           <Card variant="sunken" style={styles.metricsCard}>
             <View style={styles.metricsHeader}>

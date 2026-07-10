@@ -2,11 +2,12 @@ import { Card } from "@/components/ui/card";
 import { Loader } from "@/components/ui/loader";
 import { RingTimer } from "@/components/ui/ring-timer";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useProgram } from "../../context/ProgramContext";
+import { Article, fetchRecentArticles } from "../../lib/wellness";
 import { colors, fonts } from "../../theme";
 
 const WEEK_DAYS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -35,6 +36,22 @@ export default function HomeScreen() {
   const { currentBlock, isLoading, activeWorkout, userState } = useProgram();
   const workout = activeWorkout;
   const [checked, setChecked] = useState<Record<number, boolean>>({});
+  const [articles, setArticles] = useState<Article[]>([]);
+  const [isLoadingArticles, setIsLoadingArticles] = useState(true);
+
+  const loadWellness = useCallback(async () => {
+    setIsLoadingArticles(true);
+    const data = await fetchRecentArticles(5);
+    setArticles(data);
+    setIsLoadingArticles(false);
+  }, []);
+
+  // Re-fetch every time this tab comes into focus
+  useFocusEffect(
+    useCallback(() => {
+      loadWellness();
+    }, [loadWellness])
+  );
 
   const toggleCheck = (id: number) => {
     setChecked((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -321,6 +338,48 @@ export default function HomeScreen() {
             })}
           </View>
         </Card>
+
+        {/* ── Wellness Section ── */}
+        <View style={styles.section}>
+          <View style={[styles.rowBetween, { marginBottom: 12 }]}>
+            <Text style={styles.cardLabel}>Wellness & Education</Text>
+          </View>
+
+          {isLoadingArticles ? (
+            <View style={{ paddingVertical: 20 }}>
+              <Loader size={20} />
+            </View>
+          ) : articles.length === 0 ? (
+            <Card variant="sunken">
+              <Text style={styles.stepsLabel}>No articles available.</Text>
+            </Card>
+          ) : (
+            <ScrollView 
+              horizontal 
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.articlesStrip}
+            >
+              {articles.map((article) => (
+                <Pressable
+                  key={article.id}
+                  style={styles.articleCard}
+                  onPress={() => router.push(`/article/${article.slug}`)}
+                >
+                  <View style={styles.articleMeta}>
+                    <Text style={styles.articleCategory}>{article.category?.name}</Text>
+                    <Text style={styles.articleTime}>{article.read_time_minutes} min read</Text>
+                  </View>
+                  <Text style={styles.articleTitle} numberOfLines={2}>
+                    {article.title}
+                  </Text>
+                  <Text style={styles.articleSummary} numberOfLines={3}>
+                    {article.summary}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -617,4 +676,45 @@ const styles = StyleSheet.create({
     color: colors.sandMuted,
   },
   barLabelToday: { color: colors.espresso, fontFamily: fonts.sans.extraBold },
+
+  articlesStrip: { gap: 12, paddingBottom: 10 },
+  articleCard: {
+    width: 260,
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: `${colors.espresso}0D`,
+  },
+  articleMeta: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  articleCategory: {
+    fontFamily: fonts.sans.bold,
+    fontSize: 9,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    color: colors.caramelAccent,
+  },
+  articleTime: {
+    fontFamily: fonts.sans.medium,
+    fontSize: 9,
+    color: colors.sandMuted,
+  },
+  articleTitle: {
+    fontFamily: fonts.serif.bold,
+    fontSize: 16,
+    color: colors.espresso,
+    marginBottom: 6,
+    lineHeight: 22,
+  },
+  articleSummary: {
+    fontFamily: fonts.sans.regular,
+    fontSize: 11,
+    color: colors.sandMuted,
+    lineHeight: 16,
+  },
 });
