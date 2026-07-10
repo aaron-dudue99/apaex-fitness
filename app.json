@@ -1,25 +1,26 @@
 {
   "expo": {
-    "name": "tala",
+    "name": "Tala",
     "slug": "tala",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/splash.png",
+    "icon": "./assets/images/icon.png",
     "scheme": "tala",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "icon": "./assets/images/icon.png"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/splash.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
+        "backgroundColor": "#FAF8F5",
+        "foregroundImage": "./assets/images/adaptive-icon.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.shiftfocus.tala"
     },
     "web": {
       "output": "static",
@@ -31,15 +32,32 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#FAF8F5",
+          "image": "./assets/images/splash.png",
           "dark": {
-            "backgroundColor": "#FAF8F5"
-          }
+            "backgroundColor": "#FAF8F5",
+            "image": "./assets/images/splash.png"
+          },
+          "imageWidth": 200
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2D1B10",
+          "defaultChannel": "default"
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "1f0a49b6-9d1d-439f-874b-8932bdeb1e95"
+      }
+    },
+    "owner": "aaron_dudue"
   }
 }

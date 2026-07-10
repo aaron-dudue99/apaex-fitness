@@ -45,3 +45,4 @@ app-example
 
 # environment files
 .env.local
+.env

@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MaterialIcons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
@@ -56,9 +57,11 @@ export default function LoginScreen() {
         >
           {/* Logo / wordmark */}
           <View style={styles.logoWrap}>
-            <View style={styles.logoCircle}>
-              <Text style={styles.logoText}>T</Text>
-            </View>
+            <Image 
+              source={require("../../assets/images/logo.svg")} 
+              style={styles.logoSvg}
+              contentFit="contain"
+            />
             <Text style={styles.appName}>Tala</Text>
             <Text style={styles.appTagline}>THE QUIET COMPANION</Text>
           </View>
@@ -154,18 +157,9 @@ const styles = StyleSheet.create({
   content: { flexGrow: 1, padding: 24, justifyContent: "center", gap: 24 },
 
   logoWrap: { alignItems: "center", gap: 8 },
-  logoCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: colors.espresso,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logoText: {
-    fontFamily: fonts.serif.bold,
-    fontSize: 28,
-    color: colors.alabasterPaper,
+  logoSvg: {
+    width: 80,
+    height: 80,
   },
   appName: {
     fontFamily: fonts.serif.bold,

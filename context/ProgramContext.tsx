@@ -1,17 +1,18 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-    createContext,
-    ReactNode,
-    useContext,
-    useEffect,
-    useState,
+  createContext,
+  ReactNode,
+  useContext,
+  useEffect,
+  useState,
 } from "react";
+import { writeWorkoutLog } from "../lib/logs";
 import { supabase } from "../lib/supabase";
 import {
-    getCachedProgram,
-    ProgramBlock,
-    syncProgram,
-    TrainingProgram,
+  getCachedProgram,
+  ProgramBlock,
+  syncProgram,
+  TrainingProgram,
 } from "../lib/sync";
 
 const USER_STATE_KEY = "tala_user_state";
@@ -42,9 +43,8 @@ const DEFAULT_USER_STATE: UserState = {
   customDailyReps: 10,
 };
 
-// Explicit DB row type — avoids Supabase inferring `never`
-// when schema types haven't been generated via CLI
 type ProfileRow = {
+  id: string;
   display_name: string | null;
   current_week: number | null;
   streak_count: number | null;
@@ -70,41 +70,50 @@ type ProfileUpdate = {
   custom_daily_reps?: number;
 };
 
+export type LogSessionParams = {
+  reps: number;
+  totalHoldSeconds: number;
+  sessionDurationSecs: number;
+};
+
+type ActiveWorkout = {
+  slow_reps: number;
+  slow_hold_seconds: number;
+  slow_rest_seconds: number;
+  fast_reps: number;
+  fast_hold_seconds: number;
+  fast_rest_seconds: number;
+  sets_per_day: number;
+  supplementary: any[];
+  include_bridges: boolean;
+  include_squats: boolean;
+};
+
 type ProgramContextValue = {
   program: TrainingProgram | null;
   currentBlock: ProgramBlock | null;
   userState: UserState;
+  profileId: string | null;
   isLoading: boolean;
-  activeWorkout: {
-    slow_reps: number;
-    slow_hold_seconds: number;
-    slow_rest_seconds: number;
-    fast_reps: number;
-    fast_hold_seconds: number;
-    fast_rest_seconds: number;
-    sets_per_day: number;
-    supplementary: any[];
-    include_bridges: boolean;
-    include_squats: boolean;
-  };
+  activeWorkout: ActiveWorkout;
   updateUserState: (updates: Partial<UserState>) => Promise<void>;
-  logCompletedSession: (reps: number) => Promise<void>;
+  logCompletedSession: (params: LogSessionParams) => Promise<void>;
   resetProgress: () => Promise<void>;
 };
 
 const ProgramContext = createContext<ProgramContextValue | null>(null);
 
-// Helper — typed upsert to user_profiles
 async function updateProfile(authUserId: string, updates: ProfileUpdate) {
-  await (supabase
-    .from("user_profiles") as any)
-    .update(updates)
+  await supabase
+    .from("user_profiles")
+    .update(updates as any)
     .eq("auth_user_id", authUserId);
 }
 
 export function ProgramProvider({ children }: { children: ReactNode }) {
   const [program, setProgram] = useState<TrainingProgram | null>(null);
   const [userState, setUserState] = useState<UserState>(DEFAULT_USER_STATE);
+  const [profileId, setProfileId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const currentBlock =
@@ -113,7 +122,7 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
     null;
 
   const clinicalWorkout = currentBlock?.workout;
-  const activeWorkout = userState.customPlanEnabled
+  const activeWorkout: ActiveWorkout = userState.customPlanEnabled
     ? {
         slow_reps: userState.customDailyReps,
         slow_hold_seconds: userState.customSqueezeTime,
@@ -143,20 +152,22 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
     async function init() {
       setIsLoading(true);
 
+      // Local state first — instant
       const savedState = await AsyncStorage.getItem(USER_STATE_KEY);
       if (savedState) {
         setUserState({ ...DEFAULT_USER_STATE, ...JSON.parse(savedState) });
       }
 
+      // Cached program — instant
       const cached = await getCachedProgram();
       if (cached) setProgram(cached);
 
+      // Fresh program from Supabase
       const fresh = await syncProgram();
       if (fresh) setProgram(fresh);
 
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      // Sync profile from Supabase if logged in
+      const { data: { session } } = await supabase.auth.getSession();
 
       if (session?.user) {
         const { data: profile } = (await supabase
@@ -166,6 +177,9 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
           .single()) as { data: ProfileRow | null; error: any };
 
         if (profile) {
+          // Cache the profile's primary key for writing logs
+          setProfileId(profile.id);
+
           const remoteState: Partial<UserState> = {
             displayName: profile.display_name ?? "",
             currentWeek: profile.current_week ?? 1,
@@ -195,10 +209,7 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
     setUserState(next);
     await AsyncStorage.setItem(USER_STATE_KEY, JSON.stringify(next));
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-
+    const { data: { session } } = await supabase.auth.getSession();
     if (session?.user) {
       await updateProfile(session.user.id, {
         display_name: next.displayName,
@@ -215,7 +226,8 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const logCompletedSession = async (reps: number) => {
+  const logCompletedSession = async (params: LogSessionParams) => {
+    const { reps, totalHoldSeconds, sessionDurationSecs } = params;
     const today = new Date().toISOString().split("T")[0];
     const isNewDay = userState.lastSessionDate !== today;
     const newStreak = isNewDay ? userState.streak + 1 : userState.streak;
@@ -225,6 +237,18 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
       newStreak > 0 &&
       newStreak % 7 === 0;
 
+    // Write workout log to Supabase
+    if (profileId && currentBlock?.workout?.id) {
+      await writeWorkoutLog({
+        profileId,
+        workoutDefinitionId: currentBlock.workout.id,
+        completedSlowReps: reps,
+        totalHoldSeconds,
+        sessionDurationSecs,
+      });
+    }
+
+    // Update profile counters
     await updateUserState({
       completedRepsToday: isNewDay ? reps : userState.completedRepsToday + reps,
       streak: newStreak,
@@ -244,10 +268,7 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
     setUserState(reset);
     await AsyncStorage.setItem(USER_STATE_KEY, JSON.stringify(reset));
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-
+    const { data: { session } } = await supabase.auth.getSession();
     if (session?.user) {
       await updateProfile(session.user.id, {
         current_week: 1,
@@ -264,6 +285,7 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
         program,
         currentBlock,
         userState,
+        profileId,
         isLoading,
         activeWorkout,
         updateUserState,

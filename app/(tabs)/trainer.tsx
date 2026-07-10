@@ -2,10 +2,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { RingTimer } from "@/components/ui/ring-timer";
+import { SupplementarySchedule } from "@/components/ui/supplemtary-schedule";
+import { useProgram } from "@/context/ProgramContext";
 import { colors, fonts } from "@/theme";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -15,7 +17,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useProgram } from "../../context/ProgramContext";
+import { getTodaySchedule } from "../../lib/schedule";
 
 type Phase = "idle" | "squeeze" | "rest" | "completed";
 
@@ -30,10 +32,12 @@ export default function TrainerScreen() {
   const router = useRouter();
   const { currentBlock, isLoading, logCompletedSession, activeWorkout } =
     useProgram();
+
   const workout = activeWorkout;
-  const SQUEEZE_TIME = workout?.slow_hold_seconds ?? 5;
-  const REST_TIME = workout?.slow_rest_seconds ?? 5;
-  const TOTAL_REPS = workout?.slow_reps ?? 10;
+  const SQUEEZE_TIME = workout.slow_hold_seconds;
+  const REST_TIME = workout.slow_rest_seconds;
+  const TOTAL_REPS = workout.slow_reps;
+  const todaySchedule = getTodaySchedule(workout.supplementary ?? []);
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [isRunning, setIsRunning] = useState(false);
@@ -42,7 +46,9 @@ export default function TrainerScreen() {
   const [totalHoldSeconds, setTotalHoldSeconds] = useState(0);
   const [celebrationVisible, setCelebrationVisible] = useState(false);
 
-  // Reset timer values if workout definition changes
+  // Track when the session started for duration calculation
+  const sessionStartRef = useRef<number | null>(null);
+
   useEffect(() => {
     if (phase === "idle") {
       setSecondsLeft(SQUEEZE_TIME);
@@ -81,6 +87,8 @@ export default function TrainerScreen() {
 
   const handleStartPause = () => {
     if (phase === "idle") {
+      // Record session start time
+      sessionStartRef.current = Date.now();
       setPhase("squeeze");
       setSecondsLeft(SQUEEZE_TIME);
     }
@@ -93,10 +101,20 @@ export default function TrainerScreen() {
     setSecondsLeft(SQUEEZE_TIME);
     setCurrentRep(1);
     setTotalHoldSeconds(0);
+    sessionStartRef.current = null;
   };
 
   const handleSessionComplete = async () => {
-    await logCompletedSession(TOTAL_REPS);
+    const sessionDurationSecs = sessionStartRef.current
+      ? Math.round((Date.now() - sessionStartRef.current) / 1000)
+      : TOTAL_REPS * (SQUEEZE_TIME + REST_TIME);
+
+    await logCompletedSession({
+      reps: TOTAL_REPS,
+      totalHoldSeconds,
+      sessionDurationSecs,
+    });
+
     setCelebrationVisible(false);
     handleExit();
     router.navigate("/");
@@ -160,7 +178,7 @@ export default function TrainerScreen() {
           <View style={styles.protocolPill}>
             <Text style={styles.protocolText}>
               {SQUEEZE_TIME}s hold · {REST_TIME}s rest · {TOTAL_REPS} reps ·{" "}
-              {workout?.sets_per_day ?? 3} sets/day
+              {workout.sets_per_day} sets/day
             </Text>
           </View>
         </View>
@@ -214,24 +232,15 @@ export default function TrainerScreen() {
           )}
         </Card>
 
-        {/* Supplementary exercises */}
-        {workout?.supplementary && workout.supplementary.length > 0 && (
-          <Card variant="sunken">
-            <Text style={styles.suppTitle}>This Week&apos;s Supplementary</Text>
-            {workout.supplementary.map((ex) => (
-              <View key={ex.key} style={styles.suppItem}>
-                <MaterialIcons
-                  name="fiber-manual-record"
-                  size={6}
-                  color={colors.caramelAccent}
-                  style={{ marginTop: 5 }}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.suppName}>{ex.name}</Text>
-                  <Text style={styles.suppDesc}>{ex.description}</Text>
-                </View>
-              </View>
-            ))}
+        {/* Supplementary schedule */}
+        {workout.supplementary && workout.supplementary.length > 0 && (
+          <Card variant="solid">
+            <SupplementarySchedule
+              exercises={workout.supplementary}
+              todayExercises={todaySchedule.exercises}
+              isRestDay={todaySchedule.isRestDay}
+              focusLabel={todaySchedule.focusLabel}
+            />
           </Card>
         )}
 
@@ -264,7 +273,7 @@ export default function TrainerScreen() {
           <Text style={styles.celebTitle}>Integrity Restored</Text>
           <Text style={styles.celebBody}>
             Beautifully executed. Week {currentBlock?.week_number} session
-            logged. Control limits and pacing stamina indicators updated.
+            logged to your account.
           </Text>
           <Card variant="sunken" style={styles.metricsCard}>
             <View style={styles.metricsHeader}>
@@ -310,12 +319,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 44, // reserves space on both sides for the icon
+    paddingHorizontal: 44,
   },
-  headerCenter: {
-    alignItems: "center",
-    flex: 1,
-  },
+  headerCenter: { alignItems: "center", flex: 1 },
   headerSub: {
     fontFamily: fonts.sans.bold,
     fontSize: 9,
@@ -409,28 +415,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.sandMuted,
     lineHeight: 18,
-  },
-
-  suppTitle: {
-    fontFamily: fonts.sans.bold,
-    fontSize: 10,
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    color: colors.espresso,
-    marginBottom: 10,
-  },
-  suppItem: { flexDirection: "row", gap: 8, marginBottom: 10 },
-  suppName: {
-    fontFamily: fonts.sans.bold,
-    fontSize: 12,
-    color: colors.espresso,
-    marginBottom: 2,
-  },
-  suppDesc: {
-    fontFamily: fonts.sans.regular,
-    fontSize: 11,
-    color: colors.sandMuted,
-    lineHeight: 16,
   },
 
   controls: { flexDirection: "row", gap: 12, marginTop: 4 },

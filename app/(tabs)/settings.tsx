@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { useProgram } from "../../context/ProgramContext";
+import { cancelDailyReminder, scheduleDailyReminder } from '../../lib/notifications';
 
 // ── Toggle ────────────────────────────────────────────────────────
 function Toggle({
@@ -144,17 +145,32 @@ export default function SettingsScreen() {
   );
 
   const handleSave = async () => {
-    await updateUserState({
-      displayName,
-      currentWeek,
-      notificationsOn,
-      customPlanEnabled,
-      customSqueezeTime,
-      customRestTime,
-      customDailyReps,
-    });
-    Alert.alert("Saved", "Your settings have been updated.");
-  };
+  await updateUserState({
+    displayName,
+    currentWeek,
+    notificationsOn,
+    customPlanEnabled,
+    customSqueezeTime,
+    customRestTime,
+    customDailyReps,
+  });
+
+  // Schedule or cancel based on toggle
+  if (notificationsOn) {
+    const granted = await scheduleDailyReminder(6);
+    if (!granted) {
+      Alert.alert(
+        'Permission Required',
+        'Please enable notifications in your device settings to receive daily reminders.'
+      );
+      return;
+    }
+  } else {
+    await cancelDailyReminder();
+  }
+
+  Alert.alert('Saved', 'Your settings have been updated.');
+};
 
   const handleResetProgress = () => {
     Alert.alert(
@@ -475,16 +491,15 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   headerSub: {
-    fontFamily: fonts.sans.bold,
-    fontSize: 9,
+    fontFamily: fonts.sans.semiBold,
+    fontSize: 10,
     letterSpacing: 1.5,
     textTransform: "uppercase",
     color: colors.sandMuted,
   },
   headerTitle: {
-    fontFamily: fonts.serif.semiBold,
-    fontStyle: "italic",
-    fontSize: 20,
+    fontFamily: fonts.serif.bold,
+    fontSize: 28,
     color: colors.espresso,
   },
 
