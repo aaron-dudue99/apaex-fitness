@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Article, fetchRecentArticles } from "../../lib/wellness";
+import { Article, fetchAllArticles } from "../../lib/wellness";
 import { colors, fonts } from "../../theme";
 
 const CATEGORY_ICONS: Record<string, keyof typeof MaterialIcons.glyphMap> = {
@@ -36,7 +36,7 @@ export default function WellnessScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const loadArticles = useCallback(async () => {
-    const data = await fetchRecentArticles(20);
+    const data = await fetchAllArticles();
     setArticles(data);
     setIsLoading(false);
   }, []);
